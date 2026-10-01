@@ -1,0 +1,11 @@
+# 비밀 값과 사용자 데이터(생기부 원문·벡터 인덱스)
+backend/.env
+backend/data/
+
+backend/.venv/
+__pycache__/
+*.pyc
+
+frontend/node_modules/
+frontend/dist/
+frontend/public/cmaps/

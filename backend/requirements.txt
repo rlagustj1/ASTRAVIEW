@@ -1,0 +1,7 @@
+fastapi
+uvicorn[standard]
+chromadb
+fastembed
+openai
+python-dotenv
+pydantic

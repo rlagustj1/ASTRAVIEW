@@ -1,0 +1,224 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-obsidian: #0d1512;
+  --color-pine: #18231e;
+  --color-pine-light: #1f2e27;
+  --color-sage: #3b6e58;
+  /* 어두운 배경 위 텍스트·아이콘용. sage 자체는 대비가 낮아 테두리와 면에만 쓴다. */
+  --color-sage-light: #6fae91;
+  --color-amber: #e0a96d;
+  --color-mist: #a0b0a8;
+  --color-line: #2a3b33;
+  --color-danger: #e0816d;
+
+  --font-sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui,
+    'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-display: 'Paperlogy', 'Pretendard Variable', Pretendard, sans-serif;
+
+  --animate-fade-in: fade-in 0.5s ease-out both;
+  --animate-rise: rise 0.5s ease-out both;
+  --animate-blink: blink 5s infinite;
+  --animate-pulse-dot: pulse-dot 1.2s ease-in-out infinite;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes blink {
+    0%,
+    94%,
+    100% {
+      transform: scaleY(1);
+    }
+    97% {
+      transform: scaleY(0.1);
+    }
+  }
+  @keyframes pulse-dot {
+    0%,
+    100% {
+      opacity: 0.25;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+}
+
+html {
+  color-scheme: dark;
+  background: var(--color-obsidian);
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--color-obsidian);
+  color: var(--color-mist);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  word-break: keep-all;
+}
+
+h1,
+h2,
+h3 {
+  color: #fff;
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+
+::selection {
+  background: var(--color-amber);
+  color: var(--color-obsidian);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-amber);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .card {
+    background: var(--color-pine);
+    border: 2px solid var(--color-line);
+    border-radius: 1rem;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1.1rem;
+    border: 2px solid transparent;
+    border-radius: 0.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+    cursor: pointer;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s,
+      color 0.15s,
+      transform 0.1s;
+    user-select: none;
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+  .btn-primary {
+    background: var(--color-sage);
+    border-color: var(--color-sage-light);
+    color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: #457f66;
+  }
+  .btn-amber {
+    background: var(--color-amber);
+    border-color: var(--color-amber);
+    color: var(--color-obsidian);
+  }
+  .btn-amber:hover:not(:disabled) {
+    background: #eab87f;
+  }
+  .btn-ghost {
+    background: transparent;
+    border-color: var(--color-line);
+    color: #fff;
+  }
+  .btn-ghost:hover:not(:disabled) {
+    border-color: var(--color-sage-light);
+    background: var(--color-pine-light);
+  }
+  .btn-danger {
+    background: transparent;
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  }
+
+  .field {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.55rem 0.85rem;
+    background: var(--color-obsidian);
+    border: 2px solid var(--color-line);
+    border-radius: 0.75rem;
+    color: #fff;
+  }
+  .field::placeholder {
+    color: color-mix(in srgb, var(--color-mist) 60%, transparent);
+  }
+  .field:focus {
+    border-color: var(--color-sage-light);
+    outline: none;
+  }
+
+  .eyebrow {
+    color: var(--color-amber);
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.6rem;
+    border: 1.5px solid var(--color-line);
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* 리포트를 종이·PDF로 뽑을 때는 어두운 배경을 걷어낸다. */
+@media print {
+  html,
+  body {
+    background: #fff;
+  }
+  * {
+    color: #111 !important;
+    background-color: transparent !important;
+    border-color: #bbb !important;
+    box-shadow: none !important;
+  }
+}
