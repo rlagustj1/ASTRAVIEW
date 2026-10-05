@@ -61,6 +61,17 @@ def get(kind: str, id: str) -> dict[str, Any] | None:
     return json.loads(row["data"]) if row else None
 
 
+def count(kind: str) -> int:
+    with _lock:
+        return int(_conn.execute("SELECT COUNT(*) FROM docs WHERE kind = ?", (kind,)).fetchone()[0])
+
+
+def exists(kind: str, id: str) -> bool:
+    with _lock:
+        row = _conn.execute("SELECT 1 FROM docs WHERE kind = ? AND id = ?", (kind, id)).fetchone()
+    return row is not None
+
+
 def delete(kind: str, id: str) -> None:
     with _lock:
         _conn.execute("DELETE FROM docs WHERE kind = ? AND id = ?", (kind, id))

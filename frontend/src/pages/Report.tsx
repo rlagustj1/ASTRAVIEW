@@ -133,7 +133,7 @@ function Player({ report }: { report: ReportData }) {
 
       <div className="p-4">
         <div className="flex items-center justify-between text-xs">
-          <span className="font-bold text-foreground">타임라인</span>
+          <span className="font-semibold text-foreground">타임라인</span>
           <span className="text-muted tabular-nums">
             {clock(time)} / {clock(duration)}
           </span>
@@ -154,7 +154,7 @@ function Player({ report }: { report: ReportData }) {
                 style={{ left: `${Math.min(100, (e.t / duration) * 100)}%` }}
               >
                 {question ? (
-                  <span className="block text-xs leading-none font-black" style={{ color: style.color }}>
+                  <span className="block text-xs leading-none font-semibold" style={{ color: style.color }}>
                     {e.label}
                     <span className="mx-auto mt-1 block h-4 w-0.5" style={{ background: style.color }} />
                   </span>
@@ -255,7 +255,7 @@ export default function Report() {
             <p className="eyebrow">
               {report.difficulty.name} · {report.difficulty.concept}
             </p>
-            <h1 className="mt-2 text-3xl font-black sm:text-4xl">
+            <h1 className="mt-2 text-3xl font-bold sm:text-4xl">
               {report.record.university} {report.record.department}
             </h1>
             <p className="mt-1">
@@ -299,7 +299,7 @@ export default function Report() {
             <div className="flex items-baseline justify-between">
               <p className="eyebrow">지표 리포트</p>
               <p className="text-sm text-muted">
-                종합 <span className="font-display text-4xl font-black text-foreground tabular-nums">{report.overall}</span>
+                종합 <span className="font-display text-4xl font-bold text-foreground tabular-nums">{report.overall}</span>
                 <span className="text-foreground"> / 100</span>
               </p>
             </div>
@@ -319,7 +319,7 @@ export default function Report() {
               ].map((item) => (
                 <div key={item.name} className="rounded-xl border-2 border-border p-2">
                   <dt className="text-muted">{item.name}</dt>
-                  <dd className="font-bold text-foreground tabular-nums">{item.value}</dd>
+                  <dd className="font-semibold text-foreground tabular-nums">{item.value}</dd>
                 </div>
               ))}
             </dl>
@@ -352,7 +352,7 @@ export default function Report() {
               <ul className="space-y-3 text-sm leading-relaxed">
                 {report.contradictions.map((c, i) => (
                   <li key={i}>
-                    <p className="font-bold text-foreground">
+                    <p className="font-semibold text-foreground">
                       Q{c.answer_index + 1} · “{c.said}”
                     </p>
                     <p>기록: “{c.record}”</p>
@@ -367,14 +367,14 @@ export default function Report() {
         </section>
 
         <section className="mt-8">
-          <h2 className="text-2xl font-black">문항별 피드백</h2>
+          <h2 className="text-2xl font-bold">문항별 피드백</h2>
           <Card className="mt-4 gap-0 overflow-hidden p-0">
             <Accordion allowsMultipleExpanded expandedKeys={expanded} onExpandedChange={setExpanded}>
               {report.turns.map((t) => (
                 <Accordion.Item key={t.index} id={String(t.index)}>
                   <Accordion.Heading>
                     <Accordion.Trigger className="items-start gap-3">
-                      <span className="font-display text-xl font-black text-amber tabular-nums">Q{t.index + 1}</span>
+                      <span className="font-display text-xl font-bold text-amber tabular-nums">Q{t.index + 1}</span>
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-2 text-xs text-muted">
                           <Chip size="sm" variant="secondary">
@@ -387,36 +387,36 @@ export default function Report() {
                           )}
                           {professorName(t.professor)}
                         </span>
-                        <span className="mt-1 block text-base leading-relaxed font-semibold text-foreground">{t.question}</span>
+                        <span className="mt-1 block text-base leading-relaxed font-medium text-foreground">{t.question}</span>
                       </span>
-                      <span className="font-display text-xl font-black text-foreground tabular-nums">{t.score}</span>
+                      <span className="font-display text-xl font-bold text-foreground tabular-nums">{t.score}</span>
                       <Accordion.Indicator className="mt-2 print:hidden" />
                     </Accordion.Trigger>
                   </Accordion.Heading>
                   <Accordion.Panel>
                     <Accordion.Body className="space-y-4 text-base leading-relaxed">
                       <div>
-                        <p className="text-sm font-bold text-sage-light">내 답변</p>
+                        <p className="text-sm font-medium text-sage-light">내 답변</p>
                         <p className="mt-1 text-foreground">{t.answer || '(무응답)'}</p>
                       </div>
                       <div className="grid gap-4 sm:grid-cols-2">
                         <div>
-                          <p className="text-sm font-bold text-sage-light">질문 의도</p>
+                          <p className="text-sm font-medium text-sage-light">질문 의도</p>
                           <p className="mt-1">{t.intent}</p>
                         </div>
                         {t.evidence && (
                           <div>
-                            <p className="text-sm font-bold text-sage-light">생기부 근거</p>
+                            <p className="text-sm font-medium text-sage-light">생기부 근거</p>
                             <p className="mt-1">“{t.evidence}”</p>
                           </div>
                         )}
                       </div>
                       <div>
-                        <p className="text-sm font-bold text-sage-light">피드백</p>
+                        <p className="text-sm font-medium text-sage-light">피드백</p>
                         <p className="mt-1">{t.feedback}</p>
                       </div>
                       <div className="rounded-xl border-2 border-amber p-3">
-                        <p className="text-sm font-bold text-amber">더 나은 답변의 뼈대</p>
+                        <p className="text-sm font-medium text-amber">더 나은 답변의 뼈대</p>
                         <p className="mt-1 text-foreground">{t.better_answer}</p>
                       </div>
                     </Accordion.Body>

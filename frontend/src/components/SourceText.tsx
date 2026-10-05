@@ -54,16 +54,16 @@ export default function SourceText({
               key={i}
               onClick={() => onConcept(n)}
               title={`개념 ${n}. ${name}`}
-              className="rounded-sm bg-accent px-1 font-bold text-foreground hover:bg-accent-hover"
+              className="rounded-sm bg-accent px-1 text-foreground hover:bg-accent-hover"
             >
-              {piece.conceptStart && <sup className="mr-1 text-xs font-black text-amber">{n}</sup>}
+              {piece.conceptStart && <sup className="mr-1 text-xs font-semibold text-amber">{n}</sup>}
               {piece.text}
             </button>
           )
         }
         if (piece.topic)
           return (
-            <mark key={i} title={piece.topic.title} className="bg-warning-soft font-semibold text-amber">
+            <mark key={i} title={piece.topic.title} className="bg-warning-soft text-amber">
               {piece.text}
             </mark>
           )

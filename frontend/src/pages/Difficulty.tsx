@@ -43,7 +43,7 @@ export default function Difficulty() {
       <TopBar title="AstraView" />
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
         <p className="eyebrow">Step 2</p>
-        <h1 className="mt-2 text-3xl font-black sm:text-4xl">어디까지 올라가 볼까요</h1>
+        <h1 className="mt-2 text-3xl font-bold sm:text-4xl">어디까지 올라가 볼까요</h1>
         <p className="mt-3 leading-relaxed">
           {record.university} {record.department} · {record.admission_type} — 난이도에 따라 질문의 종류와 피드백의
           깊이가 달라집니다.
@@ -67,9 +67,9 @@ export default function Difficulty() {
                   className={`relative h-full gap-0 p-6 transition-colors ${active ? 'border-amber' : 'hover:border-sage-light'}`}
                 >
                   <span className="eyebrow">Level {i + 1}</span>
-                  <span className="mt-2 font-display text-2xl font-black text-foreground">{d.name}</span>
-                  <span className="text-sm font-bold text-sage-light">{d.ko}</span>
-                  <span className="mt-4 text-lg font-bold text-foreground">{d.concept}</span>
+                  <span className="mt-2 font-display text-2xl font-bold text-foreground">{d.name}</span>
+                  <span className="text-sm font-medium text-sage-light">{d.ko}</span>
+                  <span className="mt-4 text-lg font-medium text-foreground">{d.concept}</span>
                   <span className="mt-1 text-sm text-muted">{d.description}</span>
                   {active && (
                     <span className="absolute top-4 right-4 grid size-8 place-items-center rounded-full bg-amber text-obsidian">
@@ -87,12 +87,12 @@ export default function Difficulty() {
             <Card.Header className="flex-row flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="eyebrow">질문 구성 매트릭스</p>
-                <Card.Title className="mt-1 font-display text-xl font-black">
+                <Card.Title className="mt-1 font-display text-xl font-bold">
                   {selected.name} <span className="text-muted">— 기본 : 심층 : 전공 = {ratioText(selected)}</span>
                 </Card.Title>
               </div>
               <div className="flex items-center gap-3">
-                <span className="text-sm font-bold text-foreground">질문 수</span>
+                <span className="text-sm font-medium text-foreground">질문 수</span>
                 <ToggleButtonGroup
                   aria-label="질문 수"
                   selectionMode="single"
@@ -118,7 +118,7 @@ export default function Difficulty() {
                 {TYPES.filter((t) => selected.ratio[t.key] > 0).map((t) => (
                   <div
                     key={t.key}
-                    className={`${t.bar} ${t.text} flex items-center justify-center text-sm font-black transition-all duration-300`}
+                    className={`${t.bar} ${t.text} flex items-center justify-center text-sm font-semibold transition-all duration-300`}
                     style={{ width: `${selected.ratio[t.key]}%` }}
                   >
                     {t.label} {selected.ratio[t.key]}%
@@ -129,19 +129,19 @@ export default function Difficulty() {
               <dl className="grid gap-4 sm:grid-cols-4">
                 {TYPES.map((t) => (
                   <div key={t.key} className="rounded-xl border-2 border-border p-4">
-                    <dt className="flex items-center gap-2 text-sm font-bold text-foreground">
+                    <dt className="flex items-center gap-2 text-sm font-medium text-foreground">
                       <span className={`size-3 rounded-sm ${t.bar}`} aria-hidden />
                       {t.label} 질문
                     </dt>
-                    <dd className="mt-1 font-display text-3xl font-black text-foreground tabular-nums">
+                    <dd className="mt-1 font-display text-3xl font-bold text-foreground tabular-nums">
                       {counts[t.key]}
-                      <span className="ml-1 text-base font-bold text-muted">문항</span>
+                      <span className="ml-1 text-base font-medium text-muted">문항</span>
                     </dd>
                   </div>
                 ))}
                 <div className="rounded-xl border-2 border-amber p-4">
-                  <dt className="text-sm font-bold text-amber">피드백 깊이</dt>
-                  <dd className="mt-1 font-bold text-foreground">{selected.feedback}</dd>
+                  <dt className="text-sm font-medium text-amber">피드백 깊이</dt>
+                  <dd className="mt-1 font-semibold text-foreground">{selected.feedback}</dd>
                 </div>
               </dl>
             </Card.Content>

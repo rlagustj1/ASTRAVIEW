@@ -134,7 +134,7 @@ export default function ProfessorGrid({
             }`}
           >
             <Face look={LOOKS[p.id % LOOKS.length]} mouth={speaking ? mouth : 0} speaking={speaking} />
-            <figcaption className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-background px-2 py-1 text-xs leading-tight font-bold">
+            <figcaption className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-background px-2 py-1 text-xs leading-tight font-medium">
               <span className={`truncate ${focused ? 'text-foreground' : 'text-muted'}`}>{p.name}</span>
               <span className="hidden truncate text-muted sm:inline">{p.role}</span>
             </figcaption>

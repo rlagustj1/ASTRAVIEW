@@ -356,7 +356,7 @@ export default function Interview() {
           <LogOut className="size-4" aria-hidden />
           Exit
         </Button>
-        <p className="truncate font-bold text-foreground">
+        <p className="truncate font-semibold text-foreground">
           AstraView 실전 면접{live ? ' 진행 중' : ''}
           {live && <span className="ml-1 animate-pulse-dot text-amber">●</span>}
         </p>
@@ -389,7 +389,7 @@ export default function Interview() {
             <Card className="gap-4 p-6">
               <Card.Header>
                 <p className="eyebrow">면접 대기실</p>
-                <Card.Title className="mt-2 font-display text-2xl font-black">
+                <Card.Title className="mt-2 font-display text-2xl font-bold">
                   {record.university} {record.department}
                 </Card.Title>
                 <Card.Description className="mt-1 text-base">
@@ -436,7 +436,7 @@ export default function Interview() {
               {phase === 'finishing' ? (
                 <>
                   <Spinner size="xl" color="warning" />
-                  <p className="mt-4 text-lg font-bold text-foreground">답변을 생기부와 대조해 리포트를 쓰는 중…</p>
+                  <p className="mt-4 text-lg font-medium text-foreground">답변을 생기부와 대조해 리포트를 쓰는 중…</p>
                   <p className="text-sm text-muted">1분 정도 걸릴 수 있습니다.</p>
                 </>
               ) : (
@@ -456,7 +456,7 @@ export default function Interview() {
           ) : (
             <>
               <Card className="gap-2 border-accent p-4 sm:p-6" aria-live="polite">
-                <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-sage-light">
+                <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-sage-light">
                   {question && meta && (
                     <>
                       {meta.professors[question.professor]?.name}
@@ -471,7 +471,7 @@ export default function Interview() {
                     </>
                   )}
                 </div>
-                <p className="text-lg leading-relaxed font-semibold text-foreground sm:text-xl">
+                <p className="text-lg leading-relaxed font-medium text-foreground sm:text-xl">
                   {phase === 'thinking' ? (
                     <span className="text-muted">면접관이 답변을 검토하고 있습니다…</span>
                   ) : (
@@ -486,7 +486,7 @@ export default function Interview() {
               </Card>
 
               <Card className="flex-1 gap-3 p-4 sm:p-6">
-                <label htmlFor="answer" className="flex items-center gap-2 text-sm font-bold text-foreground">
+                <label htmlFor="answer" className="flex items-center gap-2 text-sm font-medium text-foreground">
                   {phase === 'listening' && sttSupported && !sttBlocked ? (
                     <>
                       <Mic className="size-4 animate-pulse-dot text-amber" aria-hidden />
@@ -528,7 +528,7 @@ export default function Interview() {
 
         <aside className="grid content-start gap-4 sm:grid-cols-2 lg:grid-cols-1">
           <Card className="gap-0 overflow-hidden p-0">
-            <div className="flex items-center justify-between px-4 py-2 text-sm font-bold text-foreground">
+            <div className="flex items-center justify-between px-4 py-2 text-sm font-medium text-foreground">
               내 캠 화면
               {recorderRef.current && live && (
                 <span className="flex items-center gap-2 text-xs text-danger">
@@ -569,7 +569,7 @@ export default function Interview() {
                   <Eye className="size-4 text-sage-light" aria-hidden />
                   시선 이탈
                 </dt>
-                <dd className="font-display text-xl font-black text-foreground tabular-nums">
+                <dd className="font-display text-xl font-bold text-foreground tabular-nums">
                   {devices.camera && gazeState !== 'unavailable' ? `${counts.gaze}회` : '—'}
                 </dd>
               </div>
@@ -578,14 +578,14 @@ export default function Interview() {
                   <MessageCircle className="size-4 text-sage-light" aria-hidden />
                   추임새 (“어…”, “음…”)
                 </dt>
-                <dd className="font-display text-xl font-black text-foreground tabular-nums">{counts.fillers}회</dd>
+                <dd className="font-display text-xl font-bold text-foreground tabular-nums">{counts.fillers}회</dd>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <dt className="flex items-center gap-2 text-sm text-muted">
                   <Gauge className="size-4 text-sage-light" aria-hidden />
                   답변 속도
                 </dt>
-                <dd className="text-right font-bold text-foreground">
+                <dd className="text-right font-semibold text-foreground">
                   {sttSupported && !sttBlocked && devices.mic ? paceLabel(pace) : '—'}
                   {pace !== null && <span className="ml-1 text-xs font-normal text-muted tabular-nums">{pace}음절/분</span>}
                 </dd>

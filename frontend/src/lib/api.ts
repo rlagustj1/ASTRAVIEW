@@ -9,6 +9,7 @@ import type {
   Question,
   RecordInfo,
   Report,
+  Slots,
   TimelineEvent,
   Track,
 } from './types'
@@ -52,14 +53,19 @@ export interface RecordMeta {
 export const api = {
   meta: () => request<Meta>('/meta'),
 
-  createRecord: (body: RecordMeta & { text: string; filename: string }) =>
+  slots: (recordId?: string) => request<Slots>(`/slots${recordId ? `?record_id=${recordId}` : ''}`),
+
+  // replaces: 다시 올릴 때 이전 생기부 id. 서버가 그 자리를 이어받게 하고 이전 것은 지운다.
+  createRecord: (body: RecordMeta & { text: string; filename: string; replaces?: string }) =>
     post<RecordInfo>('/records', body),
-  createSample: (body: Partial<RecordMeta>) => post<RecordInfo>('/records/sample', body),
+  createSample: (body: Partial<RecordMeta> & { replaces?: string }) =>
+    post<RecordInfo>('/records/sample', body),
   getRecord: (id: string) => request<RecordInfo>(`/records/${id}`),
   deleteRecord: (id: string) => request<{ ok: boolean }>(`/records/${id}`, { method: 'DELETE' }),
 
   /** 스캔본 한 쪽(data URL)을 글로 옮긴다. */
-  ocrPage: (image: string) => post<{ text: string }>('/ocr', { image }).then((r) => r.text),
+  ocrPage: (image: string, recordId?: string) =>
+    post<{ text: string }>('/ocr', { image, record_id: recordId }).then((r) => r.text),
 
   startInterview: (body: { record_id: string; difficulty: string; total: number }) =>
     post<{ session_id: string; question: Question }>('/interview/start', body),

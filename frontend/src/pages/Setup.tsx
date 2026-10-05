@@ -5,9 +5,11 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import TopBar from '../components/TopBar'
 import { Notice } from '../components/ui'
 import { api } from '../lib/api'
+import { VIEW_ENABLED } from '../lib/flags'
 import { looksScanned, ocrPdf, parsePdf, type ParsedPdf } from '../lib/pdf'
 import { useApp } from '../lib/store'
 import { useMeta } from '../lib/useMeta'
+import { useSlots } from '../lib/useSlots'
 
 const UNIVERSITIES = ['서울대학교', '연세대학교', '고려대학교', '한국과학기술원', '포항공과대학교', '성균관대학교', '한양대학교', '서강대학교', '중앙대학교', '경희대학교', '이화여자대학교', '부산대학교', '경북대학교']
 const DEPARTMENTS = ['기계공학과', '전기전자공학부', '컴퓨터공학과', '화학생물공학부', '신소재공학과', '수학과', '물리학과', '생명과학과', '의예과', '간호학과', '경영학과', '경제학과', '심리학과', '교육학과', '국어국문학과', '미디어커뮤니케이션학과']
@@ -43,10 +45,13 @@ function SuggestField(props: {
 
 export default function Setup() {
   const [params] = useSearchParams()
-  const next = params.get('next') === 'book' ? '/book' : '/view'
+  const next = params.get('next') === 'book' || !VIEW_ENABLED ? '/book' : '/view'
   const navigate = useNavigate()
   const { record, setRecord } = useApp()
   const { meta } = useMeta()
+  const slots = useSlots()
+  // 정원이 찼고 이미 올려 둔 생기부도 없는 사람은 등록할 수 없다.
+  const closed = slots ? !slots.open : false
 
   const input = useRef<HTMLInputElement>(null)
   const ocrStarted = useRef(false)
@@ -62,7 +67,7 @@ export default function Setup() {
   const [error, setError] = useState<string | null>(null)
 
   const load = async (picked: File | undefined) => {
-    if (!picked) return
+    if (!picked || closed) return
     setError(null)
     if (picked.type !== 'application/pdf' && !picked.name.toLowerCase().endsWith('.pdf')) {
       setError('PDF 파일만 올릴 수 있습니다.')
@@ -74,7 +79,7 @@ export default function Setup() {
       // 글자 층이 없는 스캔본은 쪽 이미지를 서버로 보내 읽는다.
       if (looksScanned(parsed)) {
         ocrStarted.current = true
-        parsed = await ocrPdf(picked, api.ocrPage, (done, total) => setOcr({ done, total }))
+        parsed = await ocrPdf(picked, (image) => api.ocrPage(image, record?.id), (done, total) => setOcr({ done, total }))
       }
       if (parsed.text.replace(/\s/g, '').length < 200) {
         setError('PDF에서 생기부 내용을 읽지 못했습니다. 생기부 PDF가 맞는지, 스캔이 흐리지 않은지 확인해 주세요.')
@@ -111,6 +116,7 @@ export default function Setup() {
         university: university.trim(),
         department: department.trim(),
         admission_type: admission,
+        replaces: record?.id,
       })
       setRecord(created)
       navigate(next)
@@ -128,6 +134,7 @@ export default function Setup() {
         university: university.trim() || undefined,
         department: department.trim() || undefined,
         admission_type: admission,
+        replaces: record?.id,
       })
       setRecord(created)
       navigate(next)
@@ -137,37 +144,59 @@ export default function Setup() {
     }
   }
 
-  const ready = !!file && !!university.trim() && !!department.trim() && !submitting
+  const ready = !closed && !!file && !!university.trim() && !!department.trim() && !submitting
 
   return (
     <div className="min-h-dvh">
       <TopBar title="초기 데이터 세팅" />
       <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
         <p className="eyebrow">Step 1</p>
-        <h1 className="mt-2 text-3xl font-black sm:text-4xl">생기부와 지원 정보를 알려 주세요</h1>
+        <h1 className="mt-2 text-3xl font-bold sm:text-4xl">생기부와 지원 정보를 알려 주세요</h1>
         <p className="mt-3 max-w-2xl leading-relaxed">
           생기부에 적힌 활동을 근거로 질문을 만들고, 지원 학과에 맞춰 세특과 동아리 활동을 중점적으로 살펴봅니다.
         </p>
+
+        {slots && slots.limit > 0 && closed && (
+          <Notice status="danger" title={`선착순 ${slots.limit}명이 모두 찼습니다`} className="mt-6">
+            지금은 새로 등록할 수 없습니다. 자리가 나면 다시 열립니다.
+          </Notice>
+        )}
+        {slots && slots.limit > 0 && !closed && (
+          <p className="mt-4 font-medium text-amber">
+            선착순 {slots.limit}명 · 남은 자리 {slots.left}
+            {slots.left === 0 && ' (이미 등록한 분은 다시 올릴 수 있습니다)'}
+          </p>
+        )}
+
+        {record && (
+          <Notice status="warning" title="새로 올리면 지금 생기부가 지워집니다" className="mt-6">
+            {record.filename}과 그 분석(대시보드·튜터 대화)이 새 생기부로 바뀌고 되돌릴 수 없습니다. 다른 사람의 생기부를
+            따로 돌려 보려면 시크릿 창에서 여세요.
+          </Notice>
+        )}
 
         <form onSubmit={submit} className="mt-8 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
           <section className="flex flex-col gap-4">
             <div
               role="button"
               tabIndex={0}
-              onClick={() => !parsing && input.current?.click()}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && input.current?.click()}
+              aria-disabled={closed}
+              onClick={() => !parsing && !closed && input.current?.click()}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && !closed && input.current?.click()}
               onDragOver={(e) => {
                 e.preventDefault()
                 setDragging(true)
               }}
               onDragLeave={() => setDragging(false)}
               onDrop={onDrop}
-              className={`flex min-h-64 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${
-                dragging
-                  ? 'border-amber bg-surface-secondary'
-                  : file
-                    ? 'border-sage-light bg-surface'
-                    : 'border-accent bg-surface hover:border-sage-light'
+              className={`flex min-h-64 flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${
+                closed
+                  ? 'cursor-not-allowed border-border bg-surface opacity-50'
+                  : dragging
+                    ? 'cursor-pointer border-amber bg-surface-secondary'
+                    : file
+                      ? 'cursor-pointer border-sage-light bg-surface'
+                      : 'cursor-pointer border-accent bg-surface hover:border-sage-light'
               }`}
             >
               <input
@@ -183,7 +212,7 @@ export default function Setup() {
               {parsing ? (
                 <>
                   <Spinner size="lg" color="warning" />
-                  <p className="mt-4 font-bold text-foreground">
+                  <p className="mt-4 font-medium text-foreground">
                     {ocr ? `스캔본을 읽는 중… ${ocr.done} / ${ocr.total}쪽` : 'PDF를 읽는 중…'}
                   </p>
                   {ocr && (
@@ -195,7 +224,7 @@ export default function Setup() {
               ) : file ? (
                 <>
                   <FileText className="size-10 text-sage-light" aria-hidden />
-                  <p className="mt-4 font-bold break-all text-foreground">{file.name}</p>
+                  <p className="mt-4 font-medium break-all text-foreground">{file.name}</p>
                   <p className="mt-1 text-sm">
                     {file.parsed.pages}쪽 · {file.parsed.text.length.toLocaleString()}자 {file.parsed.scanned ? '옮겨 적음 (스캔본)' : '추출'}
                     {file.parsed.redacted > 0 && ` · 개인정보 ${file.parsed.redacted}건 제거`}
@@ -215,7 +244,7 @@ export default function Setup() {
               ) : (
                 <>
                   <Upload className="size-10 text-sage-light" aria-hidden />
-                  <p className="mt-4 text-lg font-bold text-foreground">생기부 PDF를 여기에 끌어다 놓으세요</p>
+                  <p className="mt-4 text-lg font-medium text-foreground">생기부 PDF를 여기에 끌어다 놓으세요</p>
                   <p className="mt-1 text-sm">또는 눌러서 파일 선택</p>
                 </>
               )}
@@ -281,7 +310,7 @@ export default function Setup() {
                   </>
                 )}
               </Button>
-              <Button variant="outline" size="lg" fullWidth onPress={useSample} isDisabled={!!submitting}>
+              <Button variant="outline" size="lg" fullWidth onPress={useSample} isDisabled={!!submitting || closed}>
                 {submitting === 'sample' && <Spinner size="sm" color="current" />}
                 샘플 생기부로 체험하기
               </Button>

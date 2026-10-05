@@ -105,7 +105,7 @@ export default function Book() {
       <TopBar title="AstraBook" />
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
         <p className="eyebrow">생기부 파헤치기</p>
-        <h1 className="mt-2 text-3xl font-black sm:text-4xl">과목 하나씩, 내 기록을 내 것으로</h1>
+        <h1 className="mt-2 text-3xl font-bold sm:text-4xl">과목 하나씩, 내 기록을 내 것으로</h1>
         <p className="mt-2 leading-relaxed">
           {record.university} {record.department} · 과목을 누르면 원문 속 개념과 탐구, 면접관의 시선, 오개념을 한 화면에서
           공부할 수 있습니다.
@@ -148,7 +148,7 @@ export default function Book() {
                   {urgent.map((entry) => (
                     <li key={entry.id}>
                       <Link to={`/book/${entry.id}`} className="group block">
-                        <span className="flex items-center gap-2 font-bold text-foreground group-hover:text-amber">
+                        <span className="flex items-center gap-2 font-semibold text-foreground group-hover:text-amber">
                           {entry.grade ? `${entry.grade}학년 ` : ''}
                           {entry.title}
                           <ArrowRight className="size-4" aria-hidden />
@@ -166,7 +166,7 @@ export default function Book() {
                 <ul className="flex flex-col gap-4">
                   {book.scan.conflicts.map((c, i) => (
                     <li key={i}>
-                      <p className="font-bold text-foreground">{c.title}</p>
+                      <p className="font-semibold text-foreground">{c.title}</p>
                       <p className="mt-1 text-sm leading-relaxed text-muted">{c.explanation}</p>
                       <p className="mt-2 flex flex-wrap gap-2">
                         <ButtonLink to={`/book/${c.a_entry}`} variant="outline" size="sm">
@@ -189,7 +189,7 @@ export default function Book() {
             <section className="order-2 flex flex-col gap-8 lg:order-1">
               {grades.map((grade) => (
                 <div key={grade}>
-                  <h2 className="text-xl font-black">{grade ? `${grade}학년` : '학년 미상'}</h2>
+                  <h2 className="text-xl font-bold">{grade ? `${grade}학년` : '학년 미상'}</h2>
                   <ul className="mt-3 flex flex-col gap-2">
                     {book.entries
                       .filter((e) => e.grade === grade)
@@ -200,7 +200,7 @@ export default function Book() {
                               <Chip size="sm" variant="secondary" className="shrink-0">
                                 {SECTION_SHORT[entry.section] ?? entry.section}
                               </Chip>
-                              <span className="min-w-0 flex-1 truncate font-bold text-foreground">{entry.title}</span>
+                              <span className="min-w-0 flex-1 truncate font-medium text-foreground">{entry.title}</span>
                               <span className="flex shrink-0 items-center gap-2">
                                 <Risk entry={entry} />
                                 <Status entry={entry} />

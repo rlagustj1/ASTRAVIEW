@@ -44,7 +44,7 @@ function StarPanel({
       </p>
       {star?.items.map((item) => (
         <div key={item.title} className="overflow-hidden rounded-xl border-2 border-border bg-background">
-          <p className="border-b-2 border-border px-4 py-3 font-bold text-foreground">{item.title}</p>
+          <p className="border-b-2 border-border px-4 py-3 font-semibold text-foreground">{item.title}</p>
           <dl>
             {STAR_ROWS.map((row) => {
               const core = row.key === 'learning'
@@ -53,10 +53,10 @@ function StarPanel({
                   key={row.key}
                   className={`grid grid-cols-[2.5rem_1fr] gap-x-3 border-b-2 border-border px-4 py-3 last:border-b-0 ${core ? 'bg-warning-soft' : ''}`}
                 >
-                  <dt className={`font-display text-lg font-black ${core ? 'text-amber' : 'text-sage-light'}`} title={row.name}>
+                  <dt className={`font-display text-lg font-semibold ${core ? 'text-amber' : 'text-sage-light'}`} title={row.name}>
                     [{row.letter}]
                   </dt>
-                  <dd className={`leading-relaxed ${core ? 'font-semibold text-foreground' : 'text-muted'}`}>{item[row.key]}</dd>
+                  <dd className={`leading-relaxed ${core ? 'text-foreground' : 'text-muted'}`}>{item[row.key]}</dd>
                 </div>
               )
             })}
@@ -198,7 +198,7 @@ export default function Entry() {
               {entry.grade ? `${entry.grade}학년 · ` : ''}
               {entry.section}
             </p>
-            <h1 className="mt-2 text-3xl font-black sm:text-4xl">{entry.title}</h1>
+            <h1 className="mt-2 text-3xl font-bold sm:text-4xl">{entry.title}</h1>
 
             {dashboard?.engine === 'mock' && (
               <Notice status="warning" title="데모 엔진으로 만든 예시입니다" className="mt-4">
@@ -236,7 +236,7 @@ export default function Entry() {
                 {working && !dashboard && (
                   <Card className="items-center gap-2 p-8 text-center">
                     <Spinner size="xl" color="warning" />
-                    <p className="mt-2 text-lg font-bold text-foreground">이 기록을 전공 교수의 눈으로 읽는 중…</p>
+                    <p className="mt-2 text-lg font-medium text-foreground">이 기록을 전공 교수의 눈으로 읽는 중…</p>
                     <p className="text-sm text-muted">1분쯤 걸립니다. 다른 화면으로 나가도 계속 진행되고 저장됩니다.</p>
                   </Card>
                 )}
@@ -258,10 +258,10 @@ export default function Entry() {
                             }`}
                           >
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent font-display font-black text-foreground">
+                              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent font-medium text-foreground">
                                 {c.n}
                               </span>
-                              <span className="font-bold text-foreground">{c.name}</span>
+                              <span className="font-semibold text-foreground">{c.name}</span>
                               <Chip size="sm" variant={c.level === 'out' ? 'soft' : 'tertiary'} color={c.level === 'out' ? 'warning' : 'default'}>
                                 {c.level === 'out' ? '교육과정 밖' : '교육과정 안'}
                               </Chip>

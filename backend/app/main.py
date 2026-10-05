@@ -1,6 +1,7 @@
 import hashlib
 import logging
 import re
+import threading
 import time
 import uuid
 from collections import Counter
@@ -15,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from . import book, db, interview, rag
 from .chunker import chunk_record, segment_record
-from .config import MAX_RECORD_CHARS
+from .config import MAX_RECORD_CHARS, MAX_RECORDS
 from .engines import get_engine
 from .errors import EngineError
 from .prompts import OCR_SYSTEM
@@ -104,38 +105,73 @@ class RecordIn(BaseModel):
     university: str = Field(min_length=1, max_length=60)
     department: str = Field(min_length=1, max_length=60)
     admission_type: str = Field(min_length=1, max_length=30)
+    # 다시 올리는 경우, 이전에 쓰던 생기부 id. 그 자리를 이어받는다.
+    replaces: str | None = Field(default=None, max_length=40)
 
 
 class SampleIn(BaseModel):
     university: str | None = Field(default=None, max_length=60)
     department: str | None = Field(default=None, max_length=60)
     admission_type: str | None = Field(default=None, max_length=30)
+    replaces: str | None = Field(default=None, max_length=40)
 
 
 def _record_view(record: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in record.items() if k not in ("text", "entries")}
 
 
-def _create_record(text: str, meta: dict[str, Any], sample: bool) -> dict[str, Any]:
-    chunks = chunk_record(text)
-    if not chunks:
-        raise HTTPException(
-            400, "생기부에서 활동 기록을 찾지 못했습니다. 텍스트가 포함된 PDF인지 확인해 주세요."
-        )
-    record = {
-        "id": uuid.uuid4().hex[:12],
-        **meta,
-        "text": text,
-        "sample": sample,
-        "chars": len(text),
-        "chunks": len(chunks),
-        "sections": dict(Counter(c.section for c in chunks)),
-        "entries": segment_record(text),
-        "created_at": time.time(),
-    }
-    rag.index_record(record["id"], chunks)
-    db.put("record", record["id"], record)
+# 정원 확인과 저장 사이에 다른 요청이 끼어들어 정원을 넘기지 않게 한다.
+_slot_lock = threading.Lock()
+
+
+def _holds_slot(record_id: str | None) -> bool:
+    return bool(record_id) and db.exists("record", record_id)
+
+
+def _check_slot(record_id: str | None) -> None:
+    """정원이 찼으면 이미 자리를 가진 사람만 통과시킨다."""
+    if MAX_RECORDS and db.count("record") >= MAX_RECORDS and not _holds_slot(record_id):
+        raise HTTPException(403, f"선착순 {MAX_RECORDS}명이 모두 찼습니다. 지금은 새로 등록할 수 없습니다.")
+
+
+def _remove_record(record_id: str) -> None:
+    rag.delete_record(record_id)
+    db.delete("record", record_id)
+    book.purge(record_id)
+
+
+def _create_record(text: str, meta: dict[str, Any], sample: bool, replaces: str | None) -> dict[str, Any]:
+    with _slot_lock:
+        _check_slot(replaces)
+        chunks = chunk_record(text)
+        if not chunks:
+            raise HTTPException(
+                400, "생기부에서 활동 기록을 찾지 못했습니다. 텍스트가 포함된 PDF인지 확인해 주세요."
+            )
+        record = {
+            "id": uuid.uuid4().hex[:12],
+            **meta,
+            "text": text,
+            "sample": sample,
+            "chars": len(text),
+            "chunks": len(chunks),
+            "sections": dict(Counter(c.section for c in chunks)),
+            "entries": segment_record(text),
+            "created_at": time.time(),
+        }
+        rag.index_record(record["id"], chunks)
+        db.put("record", record["id"], record)
+        # 다시 올린 사람이 자리를 둘 차지하지 않도록 이전 생기부를 지운다.
+        if _holds_slot(replaces):
+            _remove_record(replaces)
     return _record_view(record)
+
+
+@app.get("/api/slots")
+def slots(record_id: str | None = None) -> dict[str, Any]:
+    """선착순 정원과 남은 자리. open은 이 사용자가 지금 생기부를 올릴 수 있는지."""
+    left = max(MAX_RECORDS - db.count("record"), 0) if MAX_RECORDS else None
+    return {"limit": MAX_RECORDS, "left": left, "open": left != 0 or _holds_slot(record_id)}
 
 
 @app.post("/api/records")
@@ -147,13 +183,13 @@ def create_record(body: RecordIn) -> dict[str, Any]:
         )
     if len(text) > MAX_RECORD_CHARS:
         raise HTTPException(413, "생기부 텍스트가 너무 깁니다.")
-    return _create_record(text, body.model_dump(exclude={"text"}), sample=False)
+    return _create_record(text, body.model_dump(exclude={"text", "replaces"}), False, body.replaces)
 
 
 @app.post("/api/records/sample")
 def create_sample(body: SampleIn) -> dict[str, Any]:
-    meta = {**SAMPLE_META, **{k: v for k, v in body.model_dump().items() if v}}
-    return _create_record(SAMPLE_RECORD, meta, sample=True)
+    meta = {**SAMPLE_META, **{k: v for k, v in body.model_dump(exclude={"replaces"}).items() if v}}
+    return _create_record(SAMPLE_RECORD, meta, True, body.replaces)
 
 
 @app.get("/api/records/{record_id}")
@@ -167,15 +203,15 @@ def get_record(record_id: str) -> dict[str, Any]:
 @app.delete("/api/records/{record_id}")
 def delete_record(record_id: str) -> dict[str, bool]:
     """생기부 원문, 벡터 인덱스, 대시보드, 튜터 대화를 모두 지운다."""
-    rag.delete_record(record_id)
-    db.delete("record", record_id)
-    book.purge(record_id)
+    _remove_record(record_id)
     return {"ok": True}
 
 
 class OcrIn(BaseModel):
     # 가릴 곳을 가린 쪽 이미지 (data URL)
     image: str = Field(max_length=8_000_000)
+    # 이미 올려 둔 생기부가 있으면 그 id. 정원이 찬 뒤에도 다시 올릴 수 있게 한다.
+    record_id: str | None = Field(default=None, max_length=40)
 
 
 @app.post("/api/ocr")
@@ -183,6 +219,8 @@ def ocr_page(body: OcrIn) -> dict[str, str]:
     """스캔본 한 쪽을 글로 옮긴다. 같은 이미지를 다시 보내면 저장해 둔 결과를 돌려준다."""
     if not re.fullmatch(r"data:image/(jpeg|png);base64,[A-Za-z0-9+/=]+", body.image):
         raise HTTPException(400, "이미지 형식이 올바르지 않습니다.")
+    # 등록하지 못할 사람의 스캔본을 읽느라 비용을 쓰지 않는다.
+    _check_slot(body.record_id)
     # 옮겨 적는 지침이 바뀌면 예전 결과를 다시 쓰지 않도록 지침도 열쇠에 넣는다.
     key = hashlib.sha256((OCR_SYSTEM + body.image).encode()).hexdigest()
     if cached := db.get("ocr", key):

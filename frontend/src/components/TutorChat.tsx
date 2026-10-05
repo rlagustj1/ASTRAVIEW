@@ -16,7 +16,7 @@ function renderEmphasis(text: string) {
   return text.split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g).map((part, i) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4)
       return (
-        <strong key={i} className="font-bold text-amber">
+        <strong key={i} className="font-semibold text-amber">
           {part.slice(2, -2)}
         </strong>
       )
@@ -34,7 +34,7 @@ function Bubble({ message, pending }: { message: Pick<ChatMessage, 'role' | 'con
           mine ? 'border-accent bg-accent-soft' : 'border-border bg-background'
         }`}
       >
-        <span className={`mr-2 text-xs font-black ${mine ? 'text-sage-light' : 'text-amber'}`}>{mine ? '나' : 'AI'}</span>
+        <span className={`mr-2 text-xs font-semibold ${mine ? 'text-sage-light' : 'text-amber'}`}>{mine ? '나' : 'AI'}</span>
         {mine ? message.content : renderEmphasis(message.content)}
         {pending && !message.content && <Spinner size="sm" color="warning" aria-label="응답 생성 중" />}
       </div>

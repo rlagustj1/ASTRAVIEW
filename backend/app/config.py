@@ -28,6 +28,9 @@ COMPRESS_KEEP = int(os.getenv("ASTRA_COMPRESS_KEEP", "2"))
 FULL_CONTEXT_MAX_CHARS = int(os.getenv("ASTRA_FULL_CONTEXT_MAX_CHARS", "200000"))
 MAX_RECORD_CHARS = int(os.getenv("ASTRA_MAX_RECORD_CHARS", "600000"))
 
+# 선착순 정원. 서버에 저장된 생기부(샘플 포함)가 이 수에 이르면 새로 받지 않는다. 0이면 제한 없음.
+MAX_RECORDS = int(os.getenv("ASTRA_MAX_RECORDS", "30"))
+
 
 def has_llm_credentials() -> bool:
     return bool(os.getenv("OPENAI_API_KEY"))

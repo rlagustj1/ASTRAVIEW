@@ -13,7 +13,7 @@ const CONFIDENCE: Record<Fault['confidence'], { label: string; color: 'danger' |
 function renderScript(script: string) {
   return script.split(/(\[직접 채우기:[^\]]*\])/g).map((part, i) =>
     part.startsWith('[직접 채우기:') ? (
-      <mark key={i} className="rounded-sm bg-warning-soft px-1 font-semibold text-amber">
+      <mark key={i} className="rounded-sm bg-warning-soft px-1 text-amber">
         {part}
       </mark>
     ) : (
@@ -25,7 +25,7 @@ function renderScript(script: string) {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <p className="text-sm font-bold text-sage-light">{label}</p>
+      <p className="text-sm font-medium text-sage-light">{label}</p>
       <div className="mt-1 leading-relaxed">{children}</div>
     </div>
   )
@@ -56,7 +56,7 @@ export default function Critique({
       {dashboard.identity?.name && (
         <Section title="이 탐구의 정체">
           <div className="rounded-xl border-2 border-amber bg-background p-4">
-            <p className="font-display text-lg font-black text-amber">{dashboard.identity.name}</p>
+            <p className="font-display text-lg font-semibold text-amber">{dashboard.identity.name}</p>
             <p className="mt-2 leading-relaxed text-foreground">{dashboard.identity.view}</p>
           </div>
         </Section>
@@ -84,10 +84,10 @@ export default function Critique({
           <ul className="flex flex-col gap-3">
             {conflicts.map((c, i) => (
               <li key={i} className="rounded-xl border-2 border-amber bg-background p-4">
-                <p className="font-bold text-foreground">{c.title}</p>
-                <p className="mt-2 text-sm font-bold text-sage-light">{c.a_label}</p>
+                <p className="font-semibold text-foreground">{c.title}</p>
+                <p className="mt-2 text-sm font-medium text-sage-light">{c.a_label}</p>
                 <blockquote className="mt-1 border-l-2 border-sage-light pl-3 text-sm leading-relaxed text-muted">“{c.a_quote}”</blockquote>
-                <p className="mt-2 text-sm font-bold text-sage-light">{c.b_label}</p>
+                <p className="mt-2 text-sm font-medium text-sage-light">{c.b_label}</p>
                 <blockquote className="mt-1 border-l-2 border-sage-light pl-3 text-sm leading-relaxed text-muted">“{c.b_quote}”</blockquote>
                 <p className="mt-2 leading-relaxed text-foreground">{c.explanation}</p>
               </li>
@@ -102,7 +102,7 @@ export default function Critique({
             {dashboard.faults.map((fault, i) => (
               <li key={i} className="rounded-xl border-2 border-border bg-background p-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-display font-black text-amber">허점 {i + 1}</span>
+                  <span className="font-display font-semibold text-amber">허점 {i + 1}</span>
                   <Chip size="sm" variant="soft" color={CONFIDENCE[fault.confidence].color}>
                     {CONFIDENCE[fault.confidence].label}
                   </Chip>
@@ -112,20 +112,20 @@ export default function Critique({
                     </Chip>
                   )}
                 </div>
-                <p className="mt-2 font-bold text-foreground">{fault.title}</p>
+                <p className="mt-2 font-semibold text-foreground">{fault.title}</p>
                 <blockquote className="mt-2 border-l-2 border-sage-light pl-3 text-sm leading-relaxed text-muted">
                   “{fault.quote}”
                 </blockquote>
                 <p className="mt-2 leading-relaxed text-muted">{fault.explanation}</p>
                 {fault.correct && (
                   <div className="mt-3">
-                    <p className="text-sm font-bold text-sage-light">올바른 그림</p>
+                    <p className="text-sm font-medium text-sage-light">올바른 그림</p>
                     <p className="mt-1 leading-relaxed text-foreground">{fault.correct}</p>
                   </div>
                 )}
                 {fault.salvage && (
                   <div className="mt-3 rounded-xl bg-accent-soft p-3">
-                    <p className="text-sm font-bold text-sage-light">실제로 이렇게 했다면 방어됩니다</p>
+                    <p className="text-sm font-medium text-sage-light">실제로 이렇게 했다면 방어됩니다</p>
                     <p className="mt-1 leading-relaxed text-foreground">{fault.salvage}</p>
                   </div>
                 )}
@@ -150,12 +150,12 @@ export default function Critique({
                 <Accordion.Item key={i} id={String(i)}>
                   <Accordion.Heading>
                     <Accordion.Trigger className="items-start gap-3">
-                      <span className="font-display font-black text-amber">압박 {i + 1}</span>
+                      <span className="font-display font-semibold text-amber">압박 {i + 1}</span>
                       <span className="min-w-0 flex-1">
                         {q.fault_index >= 0 && (
                           <span className="block text-xs text-muted">허점 {q.fault_index + 1}을 겨냥</span>
                         )}
-                        <span className="block text-base leading-relaxed font-semibold text-foreground">{q.question}</span>
+                        <span className="block text-base leading-relaxed font-medium text-foreground">{q.question}</span>
                       </span>
                       <Accordion.Indicator className="mt-2" />
                     </Accordion.Trigger>
@@ -175,7 +175,7 @@ export default function Critique({
                       <Field label="인정할 부분">{q.concede}</Field>
                       <Field label="돌파 논리">{q.strategy}</Field>
                       <div className="rounded-xl border-2 border-amber p-3">
-                        <p className="text-sm font-bold text-amber">답변 스크립트 (1분)</p>
+                        <p className="text-sm font-medium text-amber">답변 스크립트 (1분)</p>
                         <p className="mt-1 leading-relaxed whitespace-pre-wrap text-foreground">{renderScript(q.script)}</p>
                       </div>
                       {q.to_fill.length > 0 && (

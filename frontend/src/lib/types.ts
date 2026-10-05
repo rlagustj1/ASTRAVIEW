@@ -26,6 +26,14 @@ export interface Meta {
   question_types: Record<QType, string>
 }
 
+/** 선착순 정원. limit이 0이면 제한이 없고 left는 null이다. */
+export interface Slots {
+  limit: number
+  left: number | null
+  /** 이 사용자가 지금 생기부를 올릴 수 있는지 (자리가 남았거나 이미 자리를 가졌거나). */
+  open: boolean
+}
+
 export interface RecordInfo {
   id: string
   filename: string
