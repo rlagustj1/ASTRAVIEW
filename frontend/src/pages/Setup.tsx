@@ -1,7 +1,9 @@
-import { ArrowRight, Check, FileText, LoaderCircle, ShieldCheck, Upload, X } from 'lucide-react'
+import { Button, Card, ComboBox, Input, Label, ListBox, Select, Spinner } from '@heroui/react'
+import { ArrowRight, FileText, ShieldCheck, Upload, X } from 'lucide-react'
 import { useRef, useState, type DragEvent, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import TopBar from '../components/TopBar'
+import { Notice } from '../components/ui'
 import { api } from '../lib/api'
 import { parsePdf, type ParsedPdf } from '../lib/pdf'
 import { useApp } from '../lib/store'
@@ -9,6 +11,35 @@ import { useMeta } from '../lib/useMeta'
 
 const UNIVERSITIES = ['서울대학교', '연세대학교', '고려대학교', '한국과학기술원', '포항공과대학교', '성균관대학교', '한양대학교', '서강대학교', '중앙대학교', '경희대학교', '이화여자대학교', '부산대학교', '경북대학교']
 const DEPARTMENTS = ['기계공학과', '전기전자공학부', '컴퓨터공학과', '화학생물공학부', '신소재공학과', '수학과', '물리학과', '생명과학과', '의예과', '간호학과', '경영학과', '경제학과', '심리학과', '교육학과', '국어국문학과', '미디어커뮤니케이션학과']
+
+/** 목록에서 고르거나 직접 입력할 수 있는 입력란. */
+function SuggestField(props: {
+  label: string
+  placeholder: string
+  options: string[]
+  value: string
+  onChange: (value: string) => void
+}) {
+  return (
+    <ComboBox allowsCustomValue fullWidth inputValue={props.value} onInputChange={props.onChange}>
+      <Label>{props.label}</Label>
+      <ComboBox.InputGroup>
+        <Input placeholder={props.placeholder} maxLength={60} />
+        <ComboBox.Trigger />
+      </ComboBox.InputGroup>
+      <ComboBox.Popover>
+        <ListBox>
+          {props.options.map((option) => (
+            <ListBox.Item key={option} id={option} textValue={option}>
+              {option}
+              <ListBox.ItemIndicator />
+            </ListBox.Item>
+          ))}
+        </ListBox>
+      </ComboBox.Popover>
+    </ComboBox>
+  )
+}
 
 export default function Setup() {
   const [params] = useSearchParams()
@@ -59,7 +90,7 @@ export default function Setup() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!file) return
+    if (!file || !university.trim() || !department.trim()) return
     setSubmitting('upload')
     setError(null)
     try {
@@ -95,7 +126,7 @@ export default function Setup() {
     }
   }
 
-  const ready = !!file && university.trim() && department.trim() && !submitting
+  const ready = !!file && !!university.trim() && !!department.trim() && !submitting
 
   return (
     <div className="min-h-dvh">
@@ -107,8 +138,8 @@ export default function Setup() {
           생기부에 적힌 활동을 근거로 질문을 만들고, 지원 학과에 맞춰 세특과 동아리 활동을 중점적으로 살펴봅니다.
         </p>
 
-        <form onSubmit={submit} className="mt-8 grid gap-5 lg:grid-cols-[1.2fr_1fr]">
-          <section>
+        <form onSubmit={submit} className="mt-8 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+          <section className="flex flex-col gap-4">
             <div
               role="button"
               tabIndex={0}
@@ -121,7 +152,11 @@ export default function Setup() {
               onDragLeave={() => setDragging(false)}
               onDrop={onDrop}
               className={`flex min-h-64 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${
-                dragging ? 'border-amber bg-pine-light' : file ? 'border-sage-light bg-pine' : 'border-sage bg-pine hover:border-sage-light'
+                dragging
+                  ? 'border-amber bg-surface-secondary'
+                  : file
+                    ? 'border-sage-light bg-surface'
+                    : 'border-accent bg-surface hover:border-sage-light'
               }`}
             >
               <input
@@ -136,40 +171,40 @@ export default function Setup() {
               />
               {parsing ? (
                 <>
-                  <LoaderCircle className="size-10 animate-spin text-amber" aria-hidden />
-                  <p className="mt-3 font-bold text-white">PDF를 읽는 중…</p>
+                  <Spinner size="lg" color="warning" />
+                  <p className="mt-4 font-bold text-foreground">PDF를 읽는 중…</p>
                 </>
               ) : file ? (
                 <>
                   <FileText className="size-10 text-sage-light" aria-hidden />
-                  <p className="mt-3 font-bold break-all text-white">{file.name}</p>
+                  <p className="mt-4 font-bold break-all text-foreground">{file.name}</p>
                   <p className="mt-1 text-sm">
                     {file.parsed.pages}쪽 · {file.parsed.text.length.toLocaleString()}자 추출
                     {file.parsed.redacted > 0 && ` · 개인정보 ${file.parsed.redacted}건 제거`}
                   </p>
-                  <button
-                    type="button"
-                    className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-mist hover:text-white"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setFile(null)
-                    }}
+                  <Button
+                    variant="tertiary"
+                    size="sm"
+                    className="mt-4"
+                    onPress={() => setFile(null)}
+                    // 드롭존의 파일 선택 창이 함께 열리지 않게 한다.
+                    onClick={(e) => e.stopPropagation()}
                   >
                     <X className="size-4" aria-hidden />
                     다른 파일 선택
-                  </button>
+                  </Button>
                 </>
               ) : (
                 <>
                   <Upload className="size-10 text-sage-light" aria-hidden />
-                  <p className="mt-3 text-lg font-bold text-white">생기부 PDF를 여기에 끌어다 놓으세요</p>
+                  <p className="mt-4 text-lg font-bold text-foreground">생기부 PDF를 여기에 끌어다 놓으세요</p>
                   <p className="mt-1 text-sm">또는 눌러서 파일 선택</p>
                 </>
               )}
             </div>
 
-            <div className="mt-4 flex gap-3 rounded-xl border-2 border-line p-4 text-sm leading-relaxed">
-              <ShieldCheck className="mt-0.5 size-5 shrink-0 text-sage-light" aria-hidden />
+            <div className="flex gap-3 rounded-xl border-2 border-border p-4 text-sm leading-relaxed">
+              <ShieldCheck className="mt-1 size-5 shrink-0 text-sage-light" aria-hidden />
               <p>
                 PDF 파일은 이 기기에서 텍스트로 변환되며 파일 자체는 전송되지 않습니다. 인적사항·주민번호·전화번호는
                 변환 과정에서 지웁니다. 추출된 활동 기록 텍스트는 질문 생성을 위해 서버에 저장되고
@@ -179,78 +214,62 @@ export default function Setup() {
             </div>
           </section>
 
-          <section className="card flex flex-col gap-4 p-5 sm:p-6">
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-bold text-white">지원 대학</span>
-              <input
-                className="field"
-                list="universities"
-                value={university}
-                onChange={(e) => setUniversity(e.target.value)}
-                placeholder="예: 한국대학교"
-                maxLength={60}
-              />
-              <datalist id="universities">
-                {UNIVERSITIES.map((u) => (
-                  <option key={u} value={u} />
-                ))}
-              </datalist>
-            </label>
+          <Card className="gap-4 p-6">
+            <SuggestField
+              label="지원 대학"
+              placeholder="예: 한국대학교"
+              options={UNIVERSITIES}
+              value={university}
+              onChange={setUniversity}
+            />
+            <SuggestField
+              label="지원 학과"
+              placeholder="예: 기계공학과"
+              options={DEPARTMENTS}
+              value={department}
+              onChange={setDepartment}
+            />
+            <Select fullWidth value={admission} onChange={(value) => value && setAdmission(String(value))}>
+              <Label>전형 종류</Label>
+              <Select.Trigger>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {(meta?.admission_types ?? ['학생부종합']).map((type) => (
+                    <ListBox.Item key={type} id={type} textValue={type}>
+                      {type}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  ))}
+                </ListBox>
+              </Select.Popover>
+            </Select>
 
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-bold text-white">지원 학과</span>
-              <input
-                className="field"
-                list="departments"
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                placeholder="예: 기계공학과"
-                maxLength={60}
-              />
-              <datalist id="departments">
-                {DEPARTMENTS.map((d) => (
-                  <option key={d} value={d} />
-                ))}
-              </datalist>
-            </label>
+            {error && <Notice status="danger" title={error} />}
 
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-bold text-white">전형 종류</span>
-              <select className="field" value={admission} onChange={(e) => setAdmission(e.target.value)}>
-                {(meta?.admission_types ?? ['학생부종합']).map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-            </label>
-
-            {error && (
-              <p role="alert" className="rounded-xl border-2 border-danger px-3 py-2 text-sm text-danger">
-                {error}
-              </p>
-            )}
-
-            <button type="submit" className="btn btn-primary mt-auto" disabled={!ready}>
-              {submitting === 'upload' ? (
-                <>
-                  <LoaderCircle className="size-5 animate-spin" aria-hidden />
-                  생기부 분석 중…
-                </>
-              ) : (
-                <>
-                  {file && university.trim() && department.trim() ? <Check className="size-5" aria-hidden /> : null}
-                  분석 시작
-                  <ArrowRight className="size-5" aria-hidden />
-                </>
-              )}
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={useSample} disabled={!!submitting}>
-              {submitting === 'sample' ? (
-                <LoaderCircle className="size-5 animate-spin" aria-hidden />
-              ) : null}
-              샘플 생기부로 체험하기
-            </button>
-            <p className="-mt-2 text-center text-xs">가상의 기계공학과 지원자 기록으로 바로 시작합니다.</p>
-          </section>
+            <div className="mt-auto flex flex-col gap-2">
+              <Button type="submit" variant="primary" size="lg" fullWidth isDisabled={!ready}>
+                {submitting === 'upload' ? (
+                  <>
+                    <Spinner size="sm" color="current" />
+                    생기부 분석 중…
+                  </>
+                ) : (
+                  <>
+                    분석 시작
+                    <ArrowRight className="size-5" aria-hidden />
+                  </>
+                )}
+              </Button>
+              <Button variant="outline" size="lg" fullWidth onPress={useSample} isDisabled={!!submitting}>
+                {submitting === 'sample' && <Spinner size="sm" color="current" />}
+                샘플 생기부로 체험하기
+              </Button>
+              <p className="text-center text-xs">가상의 기계공학과 지원자 기록으로 바로 시작합니다.</p>
+            </div>
+          </Card>
         </form>
       </main>
     </div>

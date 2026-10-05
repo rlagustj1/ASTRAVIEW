@@ -1,7 +1,9 @@
-import { LoaderCircle, RotateCcw, Send, Zap } from 'lucide-react'
+import { Button, Input, Spinner } from '@heroui/react'
+import { RotateCcw, Send, Zap } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, streamChat } from '../lib/api'
 import type { ChatMessage, Compression } from '../lib/types'
+import { ConfirmDialog, Notice } from './ui'
 
 const QUICK_CHIPS = [
   { label: '💡 고등학생 비유로 설명해줘', prompt: '이 활동의 핵심 개념을 고등학생도 이해할 수 있는 비유로 설명해줘.' },
@@ -28,13 +30,13 @@ function Bubble({ message, pending }: { message: Pick<ChatMessage, 'role' | 'con
   return (
     <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
       <div
-        className={`max-w-[88%] rounded-2xl border-2 px-3.5 py-2.5 leading-relaxed whitespace-pre-wrap ${
-          mine ? 'border-sage bg-sage/25 text-white' : 'border-line bg-obsidian text-white'
+        className={`max-w-[90%] rounded-2xl border-2 px-4 py-3 leading-relaxed whitespace-pre-wrap text-foreground ${
+          mine ? 'border-accent bg-accent-soft' : 'border-border bg-background'
         }`}
       >
-        <span className={`mr-1.5 text-xs font-black ${mine ? 'text-sage-light' : 'text-amber'}`}>{mine ? '나' : 'AI'}</span>
+        <span className={`mr-2 text-xs font-black ${mine ? 'text-sage-light' : 'text-amber'}`}>{mine ? '나' : 'AI'}</span>
         {mine ? message.content : renderEmphasis(message.content)}
-        {pending && !message.content && <LoaderCircle className="inline size-4 animate-spin text-amber" aria-label="응답 생성 중" />}
+        {pending && !message.content && <Spinner size="sm" color="warning" aria-label="응답 생성 중" />}
       </div>
     </div>
   )
@@ -49,6 +51,7 @@ export default function TutorChat({ recordId, cardId }: { recordId: string; card
   const [streaming, setStreaming] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [confirmReset, setConfirmReset] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
   const abort = useRef<AbortController | null>(null)
 
@@ -118,7 +121,6 @@ export default function TutorChat({ recordId, cardId }: { recordId: string; card
   }
 
   const reset = async () => {
-    if (!window.confirm('이 카드의 대화를 모두 지우고 처음부터 시작할까요?')) return
     try {
       const h = await api.resetChat(recordId, cardId)
       setMessages(h.messages)
@@ -134,24 +136,23 @@ export default function TutorChat({ recordId, cardId }: { recordId: string; card
     void send(draft)
   }
 
+  const busy = streaming !== null
   const visible = messages.filter((m) => showCompressed || !m.compressed)
   const markerAfter = compression?.after_message_id
   const marker = compression && (
-    <button
-      className="mx-auto flex items-center gap-1.5 rounded-full border-2 border-amber/60 px-3 py-1 text-xs font-bold text-amber hover:bg-amber/10"
-      onClick={() => setShowCompressed((v) => !v)}
-      aria-expanded={showCompressed}
-    >
-      <Zap className="size-3.5" aria-hidden />
-      Context Compressed: 이전 {compression.count}개 대화 핵심 요약됨
-      <span className="font-normal text-mist">{showCompressed ? '접기' : '펼쳐 보기'}</span>
-    </button>
+    <div className="flex justify-center">
+      <Button variant="outline" size="sm" className="border-amber text-amber" onPress={() => setShowCompressed((v) => !v)}>
+        <Zap className="size-4" aria-hidden />
+        Context Compressed: 이전 {compression.count}개 대화 핵심 요약됨
+        <span className="font-normal text-muted">{showCompressed ? '접기' : '펼쳐 보기'}</span>
+      </Button>
+    </div>
   )
 
   return (
-    <div className="border-t-2 border-line bg-pine-light/40 p-3 sm:p-4">
-      <div ref={scroller} className="max-h-96 space-y-2.5 overflow-y-auto pr-1" aria-live="polite">
-        {loading && <LoaderCircle className="mx-auto size-5 animate-spin text-amber" aria-label="대화 불러오는 중" />}
+    <div className="flex flex-col gap-3">
+      <div ref={scroller} className="flex max-h-96 flex-col gap-3 overflow-y-auto pr-1" aria-live="polite">
+        {loading && <Spinner size="sm" color="warning" className="mx-auto" aria-label="대화 불러오는 중" />}
         {/* 접힌 메시지를 숨긴 상태에서는 표식이 맨 위에 온다 */}
         {!showCompressed && marker}
         {visible.map((m) => (
@@ -162,52 +163,50 @@ export default function TutorChat({ recordId, cardId }: { recordId: string; card
             {showCompressed && m.id === markerAfter && marker}
           </Fragment>
         ))}
-        {streaming !== null && <Bubble message={{ role: 'assistant', content: streaming }} pending />}
+        {busy && <Bubble message={{ role: 'assistant', content: streaming }} pending />}
       </div>
 
-      {error && (
-        <p role="alert" className="mt-2 text-sm text-danger">
-          {error}
-        </p>
-      )}
+      {error && <Notice status="danger" title={error} />}
 
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {QUICK_CHIPS.map((chip) => (
-          <button
-            key={chip.label}
-            className="rounded-full border-2 border-line px-3 py-1.5 text-sm font-bold text-white transition-colors hover:border-sage-light disabled:opacity-45"
-            onClick={() => send(chip.prompt)}
-            disabled={streaming !== null || loading}
-          >
+          <Button key={chip.label} variant="outline" size="sm" onPress={() => send(chip.prompt)} isDisabled={busy || loading}>
             {chip.label}
-          </button>
+          </Button>
         ))}
         {messages.length > 1 && (
-          <button
-            className="ml-auto flex items-center gap-1 px-2 text-xs font-bold text-mist hover:text-white disabled:opacity-45"
-            onClick={reset}
-            disabled={streaming !== null}
-          >
-            <RotateCcw className="size-3.5" aria-hidden />
+          <Button variant="ghost" size="sm" className="ml-auto" onPress={() => setConfirmReset(true)} isDisabled={busy}>
+            <RotateCcw className="size-4" aria-hidden />
             대화 초기화
-          </button>
+          </Button>
         )}
       </div>
 
-      <form onSubmit={onSubmit} className="mt-2 flex gap-2">
-        <input
-          className="field"
+      <form onSubmit={onSubmit} className="flex gap-2">
+        <Input
+          fullWidth
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder="텍스트를 입력하세요..."
           maxLength={4000}
           aria-label="튜터에게 보낼 메시지"
         />
-        <button className="btn btn-primary shrink-0" disabled={!draft.trim() || streaming !== null}>
+        <Button type="submit" variant="primary" className="shrink-0" isDisabled={!draft.trim() || busy}>
           <Send className="size-4" aria-hidden />
           전송
-        </button>
+        </Button>
       </form>
+
+      <ConfirmDialog
+        isOpen={confirmReset}
+        onOpenChange={setConfirmReset}
+        title="대화를 초기화할까요?"
+        confirmLabel="초기화"
+        onConfirm={reset}
+        danger
+      >
+        이 카드의 대화와 요약 메모리를 모두 지우고 처음부터 시작합니다.
+      </ConfirmDialog>
     </div>
   )
 }

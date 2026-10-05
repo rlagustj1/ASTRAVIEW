@@ -1,14 +1,16 @@
+import { Card, ToggleButton, ToggleButtonGroup } from '@heroui/react'
 import { ArrowRight, Check } from 'lucide-react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate } from 'react-router-dom'
 import TopBar from '../components/TopBar'
+import { ButtonLink, Notice } from '../components/ui'
 import { useApp } from '../lib/store'
 import type { Difficulty as DifficultyInfo, QType } from '../lib/types'
 import { useMeta } from '../lib/useMeta'
 
 const TYPES: { key: QType; label: string; bar: string; text: string }[] = [
-  { key: 'basic', label: '기본', bar: 'bg-sage', text: 'text-white' },
+  { key: 'basic', label: '기본', bar: 'bg-sage', text: 'text-foreground' },
   { key: 'deep', label: '심층', bar: 'bg-amber', text: 'text-obsidian' },
-  { key: 'major', label: '전공', bar: 'bg-white', text: 'text-obsidian' },
+  { key: 'major', label: '전공', bar: 'bg-foreground', text: 'text-obsidian' },
 ]
 
 const TOTALS = [4, 6, 8, 10]
@@ -30,7 +32,6 @@ function ratioText(d: DifficultyInfo) {
 export default function Difficulty() {
   const { record, difficulty, total, setDifficulty, setTotal } = useApp()
   const { meta, error } = useMeta()
-  const navigate = useNavigate()
 
   if (!record) return <Navigate to="/setup?next=view" replace />
 
@@ -48,7 +49,7 @@ export default function Difficulty() {
           깊이가 달라집니다.
         </p>
 
-        {error && <p className="mt-6 text-danger">{error}</p>}
+        {error && <Notice status="danger" title={error} className="mt-6" />}
 
         <div role="radiogroup" aria-label="난이도" className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {meta?.difficulties.map((d, i) => {
@@ -59,91 +60,100 @@ export default function Difficulty() {
                 role="radio"
                 aria-checked={active}
                 onClick={() => setDifficulty(d.id)}
-                className={`card relative flex flex-col p-5 text-left transition-colors ${
-                  active ? 'border-amber bg-pine-light' : 'hover:border-sage-light'
-                }`}
+                className="rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
-                <span className="eyebrow">Level {i + 1}</span>
-                <span className="mt-2 font-display text-2xl font-black text-white">{d.name}</span>
-                <span className="text-sm font-bold text-sage-light">{d.ko}</span>
-                <span className="mt-4 text-lg font-bold text-white">{d.concept}</span>
-                <span className="mt-1 text-sm">{d.description}</span>
-                {active && (
-                  <span className="absolute top-4 right-4 grid size-7 place-items-center rounded-full bg-amber text-obsidian">
-                    <Check className="size-4" strokeWidth={3} aria-hidden />
-                  </span>
-                )}
+                <Card
+                  variant={active ? 'secondary' : 'default'}
+                  className={`relative h-full gap-0 p-6 transition-colors ${active ? 'border-amber' : 'hover:border-sage-light'}`}
+                >
+                  <span className="eyebrow">Level {i + 1}</span>
+                  <span className="mt-2 font-display text-2xl font-black text-foreground">{d.name}</span>
+                  <span className="text-sm font-bold text-sage-light">{d.ko}</span>
+                  <span className="mt-4 text-lg font-bold text-foreground">{d.concept}</span>
+                  <span className="mt-1 text-sm text-muted">{d.description}</span>
+                  {active && (
+                    <span className="absolute top-4 right-4 grid size-8 place-items-center rounded-full bg-amber text-obsidian">
+                      <Check className="size-4" strokeWidth={3} aria-hidden />
+                    </span>
+                  )}
+                </Card>
               </button>
             )
           })}
         </div>
 
         {selected && counts && (
-          <section className="card mt-6 animate-rise p-5 sm:p-7" key={selected.id}>
-            <div className="flex flex-wrap items-end justify-between gap-4">
+          <Card className="mt-6 animate-rise gap-6 p-6 sm:p-8" key={selected.id}>
+            <Card.Header className="flex-row flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="eyebrow">질문 구성 매트릭스</p>
-                <h2 className="mt-1 text-xl font-black">
-                  {selected.name} <span className="text-mist">— 기본 : 심층 : 전공 = {ratioText(selected)}</span>
-                </h2>
+                <Card.Title className="mt-1 font-display text-xl font-black">
+                  {selected.name} <span className="text-muted">— 기본 : 심층 : 전공 = {ratioText(selected)}</span>
+                </Card.Title>
               </div>
-              <div role="radiogroup" aria-label="질문 수" className="flex items-center gap-2">
-                <span className="text-sm font-bold text-white">질문 수</span>
-                {TOTALS.map((n) => (
-                  <button
-                    key={n}
-                    role="radio"
-                    aria-checked={n === total}
-                    onClick={() => setTotal(n)}
-                    className={`size-11 rounded-xl border-2 font-bold tabular-nums transition-colors ${
-                      n === total ? 'border-amber bg-amber text-obsidian' : 'border-line text-white hover:border-sage-light'
-                    }`}
+              <div className="flex items-center gap-3">
+                <span className="text-sm font-bold text-foreground">질문 수</span>
+                <ToggleButtonGroup
+                  aria-label="질문 수"
+                  selectionMode="single"
+                  disallowEmptySelection
+                  selectedKeys={[String(total)]}
+                  onSelectionChange={(keys) => {
+                    const [key] = keys
+                    if (key !== undefined) setTotal(Number(key))
+                  }}
+                >
+                  {TOTALS.map((n, i) => (
+                    <ToggleButton key={n} id={String(n)} className="tabular-nums">
+                      {i > 0 && <ToggleButtonGroup.Separator />}
+                      {n}
+                    </ToggleButton>
+                  ))}
+                </ToggleButtonGroup>
+              </div>
+            </Card.Header>
+
+            <Card.Content className="gap-6">
+              <div className="flex h-12 overflow-hidden rounded-xl border-2 border-border">
+                {TYPES.filter((t) => selected.ratio[t.key] > 0).map((t) => (
+                  <div
+                    key={t.key}
+                    className={`${t.bar} ${t.text} flex items-center justify-center text-sm font-black transition-all duration-300`}
+                    style={{ width: `${selected.ratio[t.key]}%` }}
                   >
-                    {n}
-                  </button>
+                    {t.label} {selected.ratio[t.key]}%
+                  </div>
                 ))}
               </div>
-            </div>
 
-            <div className="mt-5 flex h-12 overflow-hidden rounded-xl border-2 border-line">
-              {TYPES.filter((t) => selected.ratio[t.key] > 0).map((t) => (
-                <div
-                  key={t.key}
-                  className={`${t.bar} ${t.text} flex items-center justify-center text-sm font-black transition-all duration-300`}
-                  style={{ width: `${selected.ratio[t.key]}%` }}
-                >
-                  {t.label} {selected.ratio[t.key]}%
+              <dl className="grid gap-4 sm:grid-cols-4">
+                {TYPES.map((t) => (
+                  <div key={t.key} className="rounded-xl border-2 border-border p-4">
+                    <dt className="flex items-center gap-2 text-sm font-bold text-foreground">
+                      <span className={`size-3 rounded-sm ${t.bar}`} aria-hidden />
+                      {t.label} 질문
+                    </dt>
+                    <dd className="mt-1 font-display text-3xl font-black text-foreground tabular-nums">
+                      {counts[t.key]}
+                      <span className="ml-1 text-base font-bold text-muted">문항</span>
+                    </dd>
+                  </div>
+                ))}
+                <div className="rounded-xl border-2 border-amber p-4">
+                  <dt className="text-sm font-bold text-amber">피드백 깊이</dt>
+                  <dd className="mt-1 font-bold text-foreground">{selected.feedback}</dd>
                 </div>
-              ))}
-            </div>
+              </dl>
+            </Card.Content>
 
-            <dl className="mt-5 grid gap-4 sm:grid-cols-4">
-              {TYPES.map((t) => (
-                <div key={t.key} className="rounded-xl border-2 border-line p-4">
-                  <dt className="flex items-center gap-2 text-sm font-bold text-white">
-                    <span className={`size-3 rounded-sm ${t.bar}`} aria-hidden />
-                    {t.label} 질문
-                  </dt>
-                  <dd className="mt-1 font-display text-3xl font-black text-white tabular-nums">
-                    {counts[t.key]}
-                    <span className="ml-1 text-base font-bold text-mist">문항</span>
-                  </dd>
-                </div>
-              ))}
-              <div className="rounded-xl border-2 border-amber/60 p-4">
-                <dt className="text-sm font-bold text-amber">피드백 깊이</dt>
-                <dd className="mt-1 font-bold text-white">{selected.feedback}</dd>
-              </div>
-            </dl>
-
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm">다음 화면에서 카메라와 마이크를 확인한 뒤 면접이 시작됩니다.</p>
-              <button className="btn btn-amber" onClick={() => navigate('/view/interview')}>
+            <Card.Footer className="flex-wrap justify-between gap-3">
+              <p className="text-sm text-muted">다음 화면에서 카메라와 마이크를 확인한 뒤 면접이 시작됩니다.</p>
+              <ButtonLink to="/view/interview" variant="primary" size="lg">
                 면접장 입장
                 <ArrowRight className="size-5" aria-hidden />
-              </button>
-            </div>
-          </section>
+              </ButtonLink>
+            </Card.Footer>
+          </Card>
         )}
       </main>
     </div>

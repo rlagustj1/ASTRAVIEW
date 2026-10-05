@@ -117,7 +117,7 @@ export default function ProfessorGrid({
 
   return (
     // 가로 화면에서는 질문과 답변창이 한 화면에 들어오도록 격자 높이를 화면 높이에 맞춰 제한한다.
-    <div className="mx-auto grid w-full grid-cols-3 gap-2 sm:gap-3 lg:max-w-[80dvh]">
+    <div className="mx-auto grid w-full grid-cols-3 gap-2 lg:max-w-[80dvh]">
       {professors.map((p) => {
         const focused = p.id === active
         const speaking = focused && status === 'speaking'
@@ -125,25 +125,25 @@ export default function ProfessorGrid({
           <figure
             key={p.id}
             style={{ background: LOOKS[p.id % LOOKS.length].backdrop }}
-            className={`relative aspect-[4/3] overflow-hidden rounded-xl border-2 transition-all duration-300 lg:aspect-video ${
+            className={`relative aspect-[4/3] overflow-hidden rounded-xl border-2 transition-[border-color,opacity] duration-300 lg:aspect-video ${
               focused
-                ? 'z-10 scale-[1.03] border-amber shadow-lg shadow-amber/20'
+                ? 'border-amber'
                 : active === null
-                  ? 'border-line'
-                  : 'border-line opacity-55 saturate-50'
+                  ? 'border-border'
+                  : 'border-border opacity-50 saturate-50'
             }`}
           >
             <Face look={LOOKS[p.id % LOOKS.length]} mouth={speaking ? mouth : 0} speaking={speaking} />
-            <figcaption className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-obsidian/85 px-2 py-1 text-[11px] leading-tight font-bold sm:text-xs">
-              <span className={`truncate ${focused ? 'text-white' : 'text-mist'}`}>{p.name}</span>
-              <span className="hidden truncate text-mist sm:inline">{p.role}</span>
+            <figcaption className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-background px-2 py-1 text-xs leading-tight font-bold">
+              <span className={`truncate ${focused ? 'text-foreground' : 'text-muted'}`}>{p.name}</span>
+              <span className="hidden truncate text-muted sm:inline">{p.role}</span>
             </figcaption>
             {focused && status === 'thinking' && (
               <div className="absolute top-2 right-2 flex gap-1" aria-hidden>
                 {[0, 1, 2].map((i) => (
                   <span
                     key={i}
-                    className="size-1.5 animate-pulse-dot rounded-full bg-amber"
+                    className="size-2 animate-pulse-dot rounded-full bg-amber"
                     style={{ animationDelay: `${i * 0.2}s` }}
                   />
                 ))}

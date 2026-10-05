@@ -1,5 +1,7 @@
 @import 'tailwindcss';
+@import '@heroui/styles';
 
+/* 브랜드 팔레트. HeroUI 시맨틱 토큰(아래)과 같은 값을 가리키며, 일러스트·강조처럼 의미 토큰이 없는 곳에서 쓴다. */
 @theme {
   --color-obsidian: #0d1512;
   --color-pine: #18231e;
@@ -10,7 +12,6 @@
   --color-amber: #e0a96d;
   --color-mist: #a0b0a8;
   --color-line: #2a3b33;
-  --color-danger: #e0816d;
 
   --font-sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui,
     'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
@@ -32,7 +33,7 @@
   @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(10px);
+      transform: translateY(8px);
     }
     to {
       opacity: 1;
@@ -60,16 +61,67 @@
   }
 }
 
-html {
+/*
+ * HeroUI 테마를 AstraView 팔레트로 덮어쓴다. 앱은 다크 테마만 쓴다.
+ * 그림자는 모두 끄고, 면의 구분은 2px 실선 테두리로 한다.
+ */
+:root,
+.dark,
+[data-theme='dark'] {
   color-scheme: dark;
-  background: var(--color-obsidian);
+
+  --background: #0d1512;
+  --foreground: #ffffff;
+  --muted: #a0b0a8;
+
+  --surface: #18231e;
+  --surface-secondary: #1f2e27;
+  --surface-tertiary: #263730;
+  --overlay: #1f2e27;
+
+  --default: #24332c;
+  --default-foreground: #ffffff;
+
+  --accent: #3b6e58;
+  --accent-foreground: #ffffff;
+  --success: #6fae91;
+  --success-foreground: #0d1512;
+  --warning: #e0a96d;
+  --warning-foreground: #0d1512;
+  --danger: #e0816d;
+  --danger-foreground: #0d1512;
+
+  --segment: #3b6e58;
+  --segment-foreground: #ffffff;
+
+  --border: #2a3b33;
+  --separator: #2a3b33;
+  --focus: #e0a96d;
+  --link: #6fae91;
+
+  --field-background: #0d1512;
+  --field-foreground: #ffffff;
+  --field-placeholder: #7e8f87;
+  --field-border: #2a3b33;
+  --field-border-width: 2px;
+  --border-width: 2px;
+
+  --radius: 0.5rem;
+
+  --surface-shadow: 0 0 0 0 transparent;
+  --overlay-shadow: 0 0 0 0 transparent;
+  --field-shadow: 0 0 0 0 transparent;
+}
+
+html {
+  background: var(--background);
 }
 
 body {
   margin: 0;
   min-height: 100dvh;
-  background: var(--color-obsidian);
-  color: var(--color-mist);
+  background: var(--background);
+  color: var(--muted);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -79,7 +131,7 @@ body {
 h1,
 h2,
 h3 {
-  color: #fff;
+  color: var(--foreground);
   font-family: var(--font-display);
   text-wrap: balance;
 }
@@ -89,114 +141,45 @@ h3 {
   color: var(--color-obsidian);
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-amber);
-  outline-offset: 2px;
-}
-
+/*
+ * HeroUI 컴포넌트 전역 조정: 실선 테두리, 16px 모서리, 4px 단위 여백.
+ * components 레이어에 두어야 border-amber 같은 유틸리티 클래스가 이 규칙을 이긴다.
+ */
 @layer components {
   .card {
-    background: var(--color-pine);
-    border: 2px solid var(--color-line);
+    border: 2px solid var(--border);
     border-radius: 1rem;
   }
 
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    min-height: 2.75rem;
-    padding: 0.5rem 1.1rem;
-    border: 2px solid transparent;
-    border-radius: 0.75rem;
-    font-weight: 700;
-    line-height: 1.2;
-    cursor: pointer;
-    transition:
-      background-color 0.15s,
-      border-color 0.15s,
-      color 0.15s,
-      transform 0.1s;
-    user-select: none;
-  }
-  .btn:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-  .btn:disabled {
-    cursor: not-allowed;
-    opacity: 0.45;
-  }
-  .btn-primary {
-    background: var(--color-sage);
-    border-color: var(--color-sage-light);
-    color: #fff;
-  }
-  .btn-primary:hover:not(:disabled) {
-    background: #457f66;
-  }
-  .btn-amber {
-    background: var(--color-amber);
-    border-color: var(--color-amber);
-    color: var(--color-obsidian);
-  }
-  .btn-amber:hover:not(:disabled) {
-    background: #eab87f;
-  }
-  .btn-ghost {
-    background: transparent;
-    border-color: var(--color-line);
-    color: #fff;
-  }
-  .btn-ghost:hover:not(:disabled) {
-    border-color: var(--color-sage-light);
-    background: var(--color-pine-light);
-  }
-  .btn-danger {
-    background: transparent;
-    border-color: var(--color-danger);
-    color: var(--color-danger);
-  }
-  .btn-danger:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  .popover,
+  .alert-dialog__dialog {
+    border: 2px solid var(--border);
   }
 
-  .field {
-    width: 100%;
-    min-height: 2.75rem;
-    padding: 0.55rem 0.85rem;
-    background: var(--color-obsidian);
-    border: 2px solid var(--color-line);
+  .alert {
+    border: 2px solid var(--border);
     border-radius: 0.75rem;
-    color: #fff;
-  }
-  .field::placeholder {
-    color: color-mix(in srgb, var(--color-mist) 60%, transparent);
-  }
-  .field:focus {
-    border-color: var(--color-sage-light);
-    outline: none;
-  }
-
-  .eyebrow {
-    color: var(--color-amber);
-    font-size: 0.75rem;
-    font-weight: 800;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
   }
 
   .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.2rem 0.6rem;
-    border: 1.5px solid var(--color-line);
-    border-radius: 999px;
-    font-size: 0.75rem;
-    font-weight: 700;
-    white-space: nowrap;
+    gap: 0.25rem;
+    padding: 0.25rem 0.5rem;
   }
+
+  /* 선택된 토글은 면을 채워 한눈에 구분되게 한다. */
+  .toggle-button {
+    --toggle-button-bg-selected: var(--accent);
+    --toggle-button-bg-selected-hover: var(--accent-hover);
+    --toggle-button-bg-selected-pressed: var(--accent-hover);
+    --toggle-button-fg-selected: var(--accent-foreground);
+  }
+}
+
+.eyebrow {
+  color: var(--color-amber);
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -219,6 +202,5 @@ h3 {
     color: #111 !important;
     background-color: transparent !important;
     border-color: #bbb !important;
-    box-shadow: none !important;
   }
 }

@@ -20,9 +20,9 @@ backend/   FastAPI + ChromaDB + OpenAI API
   app/engine_openai.py  OpenAI 엔진
   app/engine_mock.py    API 키 없이 화면 흐름을 확인하는 데모 엔진
   app/meta.py           난이도(Apollon~Übermensch) · 면접관 정의
-frontend/  Vite + React + TypeScript + Tailwind CSS v4
+frontend/  Vite + React + TypeScript + Tailwind CSS v4 + HeroUI v3
   src/pages/            Home · Setup · Difficulty · Interview · Report · Book
-  src/components/       Splash · ProfessorGrid · RadarChart · NodeGraph · TutorChat
+  src/components/       Splash · ProfessorGrid · RadarChart · NodeGraph · TutorChat · ui(HeroUI 래퍼)
   src/lib/              api · pdf(로컬 파싱) · speech(TTS/STT) · gaze(MediaPipe)
 ```
 
