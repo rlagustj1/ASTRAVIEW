@@ -67,6 +67,21 @@ def delete(kind: str, id: str) -> None:
         _conn.commit()
 
 
+def list_prefix(kind: str, prefix: str) -> list[dict[str, Any]]:
+    """id가 prefix로 시작하는 문서들. id는 16진수·영숫자뿐이라 LIKE 이스케이프가 필요 없다."""
+    with _lock:
+        rows = _conn.execute(
+            "SELECT data FROM docs WHERE kind = ? AND id LIKE ? ORDER BY id", (kind, prefix + "%")
+        ).fetchall()
+    return [json.loads(row["data"]) for row in rows]
+
+
+def delete_prefix(kind: str, prefix: str) -> None:
+    with _lock:
+        _conn.execute("DELETE FROM docs WHERE kind = ? AND id LIKE ?", (kind, prefix + "%"))
+        _conn.commit()
+
+
 # --- 튜터 대화 ---------------------------------------------------------------
 
 

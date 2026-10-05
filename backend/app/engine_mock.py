@@ -11,7 +11,7 @@ from typing import Any
 
 from . import rag
 from .config import MODEL
-from .sample import SAMPLE_BOOK
+from .errors import EngineError
 
 _PREFERRED = {
     "basic": ("창의적 체험활동", "행동특성 및 종합의견"),
@@ -45,6 +45,9 @@ def _snippet(text: str, limit: int = 58) -> str:
     return first if len(first) <= limit else first[:limit].rstrip() + "…"
 
 
+_DEMO_NOTE = "데모 엔진은 내용을 이해하지 못합니다. API 키를 연결하면 실제 분석이 표시됩니다."
+
+
 class MockEngine:
     name = "mock"
     model = f"demo (키 연결 시 {MODEL})"
@@ -56,6 +59,7 @@ class MockEngine:
         qtype: str,
         professor: int,
         chunks: list[dict[str, Any]],
+        known_faults: str = "",
     ) -> dict[str, Any]:
         turns = session["turns"]
         index = len(turns)
@@ -144,65 +148,127 @@ class MockEngine:
             "answers": answers,
         }
 
-    def book(self, record: dict[str, Any], chunks: list[dict[str, Any]]) -> dict[str, Any]:
-        if record.get("sample"):
-            return SAMPLE_BOOK
-
-        category_of = {"동아리활동": "동아리", "자율활동": "자율", "진로활동": "진로", "봉사활동": "봉사"}
-        cards = []
-        for c in rag.all_chunks(record["id"]):
-            if c["section"] not in ("창의적 체험활동", "교과 세특"):
-                continue
-            s = _sentences(c["text"])
-            if len(s) < 2:
-                continue
-            missing = "데모 엔진은 이 항목을 분리하지 못했습니다"
-            cards.append(
+    def reading(
+        self, record: dict[str, Any], entry: dict[str, Any], known_concepts: list[str]
+    ) -> dict[str, Any]:
+        """내용을 이해하지 못한 채 긴 낱말을 '개념'으로 집어 화면 구성만 보여 준다."""
+        text = entry["text"]
+        words: list[str] = []
+        for word in re.findall(r"[가-힣A-Za-z]{4,}", text):
+            if word not in words:
+                words.append(word)
+        quoted = re.findall(r"'([^']{4,40})'", text)
+        return {
+            "concepts": [
                 {
-                    "title": _snippet(c["text"], 26),
-                    "grade": c.get("grade", 0),
-                    "category": category_of.get(c.get("area", ""), "세특" if c["section"] == "교과 세특" else "기타"),
-                    "subject": c.get("area") or c["section"],
-                    "situation": s[0],
+                    "phrase": word,
+                    "name": word,
+                    "explanation": f"[데모] 화면 확인용으로 기록에서 긴 낱말을 그대로 가져온 것입니다. {_DEMO_NOTE}",
+                    "level": "in",
+                    "level_note": "데모 엔진은 교육과정 수준을 판단하지 못합니다.",
+                }
+                for word in words[:3]
+            ],
+            "topics": [{"phrase": q, "title": q} for q in quoted[:2]],
+            "activity": f"[데모] {_snippet(text, 80)} 등의 활동을 하셨습니다.",
+        }
+
+    def same_faults(self, faults: list[dict[str, Any]]) -> list[list[int]]:
+        groups: dict[str, list[int]] = {}
+        for i, fault in enumerate(faults):
+            groups.setdefault(fault["title"], []).append(i)
+        return list(groups.values())
+
+    def scan(self, record: dict[str, Any], entries: list[dict[str, Any]]) -> dict[str, Any]:
+        longest = max(entries, key=lambda e: len(e["text"]), default=None)
+        return {
+            "conflicts": [],
+            "risks": [
+                {
+                    "entry_id": longest["id"],
+                    "level": "medium",
+                    "reason": "[데모] 기록이 가장 긴 항목을 예시로 표시한 것입니다.",
+                }
+            ]
+            if longest
+            else [],
+        }
+
+    def critique(
+        self, record: dict[str, Any], entry: dict[str, Any], track: str, lens: int
+    ) -> dict[str, Any]:
+        if lens > 0:
+            return {"faults": [], "questions": []}
+        sentences = _sentences(entry["text"])
+        last = sentences[-1] if sentences else ""
+        return {
+            "identity": {"name": "", "view": ""},
+            "critique": f"[데모] {_DEMO_NOTE}",
+            "remarks": ["이 활동에서 본인이 직접 맡은 역할을 설명해 보세요."],
+            "faults": [
+                {
+                    "quote": last,
+                    "title": "[데모] 결과의 근거가 기록에 드러나지 않음",
+                    "explanation": "화면 확인용으로 기록의 마지막 문장을 그대로 가져온 것이며, 실제 허점이 아닙니다.",
+                    "correct": "API 키를 연결하면 올바른 설명이 여기에 표시됩니다.",
+                    "salvage": "",
+                    "confidence": "low",
+                }
+            ]
+            if last
+            else [],
+            "questions": [
+                {
+                    "fault_index": 0 if last else -1,
+                    "question": f"{entry['title']} 기록에 적힌 결과를 어떤 기준으로 확인했습니까?",
+                    "followups": ["그 기준이 적절했다고 보는 이유는 무엇입니까?"],
+                    "intent": "결과를 스스로 검증했는지 확인",
+                    "concede": "API 키를 연결하면 인정해야 할 지점이 여기에 표시됩니다.",
+                    "strategy": "API 키를 연결하면 방어 논리가 여기에 표시됩니다.",
+                    "script": "[직접 채우기: 결과를 확인한 방법]",
+                    "to_fill": ["결과를 확인한 방법"],
+                }
+            ],
+        }
+
+    def star(self, record: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
+        s = _sentences(entry["text"])
+        missing = "데모 엔진은 이 항목을 분리하지 못했습니다"
+        return {
+            "items": [
+                {
+                    "title": f"[데모] {_snippet(entry['text'], 24)}",
+                    "situation": s[0] if s else missing,
                     "task": s[1] if len(s) > 3 else missing,
                     "action": " ".join(s[2:-1]) if len(s) > 3 else s[1] if len(s) > 2 else missing,
                     "result": s[-1] if len(s) > 2 else missing,
                     "learning": "API 키를 연결하면 배운 점과 한계 인식을 정리해 드립니다.",
-                    "keywords": [],
-                    "expected_questions": [f"{_snippet(c['text'], 30)} — 이 활동에서 본인의 역할은 무엇이었습니까?"],
                 }
-            )
-            if len(cards) >= 12:
-                break
-        cards.sort(key=lambda card: card["grade"])
-        links = [
-            {"source": i, "target": i + 1, "label": "다음 학년으로 이어짐"}
-            for i in range(len(cards) - 1)
-            if 0 < cards[i]["grade"] < cards[i + 1]["grade"]
-        ]
-        return {"cards": cards, "links": links}
+            ]
+        }
 
     def tutor_stream(
         self,
         record: dict[str, Any],
-        card: dict[str, Any],
-        chunks: list[dict[str, Any]],
+        entry: dict[str, Any],
+        dashboard: dict[str, Any] | None,
         summary: str | None,
         messages: list[dict[str, str]],
     ) -> Iterator[str]:
         question = messages[-1]["content"]
-        if "비유" in question:
-            body = f"'{card['title']}'을 비유로 풀면 이렇습니다. {card['action']} — 이것을 일상적인 장면에 빗대어 설명하는 연습을 해 보세요."
-        elif "압박" in question or "방어" in question:
-            body = f"압박 질문은 보통 결과의 근거를 겨냥합니다. '{card['result']}'를 어떻게 확인했는지, 그리고 '{card['learning']}'을 한계 인식으로 먼저 꺼내면 방어하기 쉽습니다."
-        elif "꼬리질문" in question or "예상" in question:
-            body = "이 카드에서 나올 만한 질문은 다음과 같습니다. " + " / ".join(card.get("expected_questions") or ["예상 질문이 아직 없습니다."])
+        if "압박" in question or "면접관" in question:
+            body = f"{entry['title']} 기록에서 결과를 어떻게 확인했는지부터 말해 보세요. 데모 엔진은 답을 평가하지 못합니다."
+        elif "개념" in question:
+            body = "데모 엔진은 개념을 설명하지 못합니다. API 키를 연결하면 이 개념을 고교 과정에서 출발해 설명해 드립니다."
         else:
-            body = f"이 활동의 핵심은 '{card['learning']}'입니다. 방금 말씀하신 내용을 상황, 과제, 행동, 결과 순서로 다시 정리해서 말해 보시겠어요?"
+            body = f"{_snippet(entry['text'], 60)} — 이 활동을 계기, 한 일, 결과 순서로 다시 말해 보시겠어요?"
         reply = "[데모 응답] " + body
         for token in re.findall(r"\S+\s*", reply):
             time.sleep(0.03)
             yield token
+
+    def ocr(self, image_url: str) -> str:
+        raise EngineError("스캔본을 읽으려면 API 키가 필요합니다. backend/.env 에 OPENAI_API_KEY 를 넣어 주세요.")
 
     def summarize(self, prior: str | None, messages: list[dict[str, Any]]) -> str:
         lines = [prior] if prior else []

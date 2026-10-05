@@ -1,4 +1,7 @@
-/** 생기부 PDF를 브라우저 안에서 텍스트로 바꾼다. 파일 자체는 서버로 보내지 않는다. */
+/**
+ * 생기부 PDF를 텍스트로 바꾼다.
+ * 글자가 들어 있는 PDF는 브라우저 안에서만 처리하고, 스캔본은 쪽 이미지를 서버로 보내 읽는다.
+ */
 
 interface TextItem {
   str: string
@@ -10,6 +13,8 @@ export interface ParsedPdf {
   pages: number
   /** 지운 개인정보 항목 수 (주민번호·전화번호·인적사항 줄) */
   redacted: number
+  /** 스캔본이라 쪽 이미지를 보내 읽었는지 */
+  scanned: boolean
 }
 
 const SECTION_AFTER_PERSONAL = /출\s*결\s*상\s*황|수\s*상\s*경\s*력|자격증|창의적\s*체험|교과\s*학습|독서\s*활동|행동\s*특성/
@@ -43,17 +48,20 @@ export function scrubPII(text: string): { text: string; redacted: number } {
   return { text: out.join('\n'), redacted }
 }
 
-export async function parsePdf(file: File): Promise<ParsedPdf> {
+async function openPdf(file: File) {
   const pdfjs = await import('pdfjs-dist')
   const { default: workerUrl } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
-
-  const doc = await pdfjs.getDocument({
+  return pdfjs.getDocument({
     data: await file.arrayBuffer(),
     // 글꼴을 내장하지 않은 한글 PDF는 CMap이 있어야 글자를 읽을 수 있다. (scripts/copy-assets.mjs)
     cMapUrl: '/cmaps/',
     cMapPacked: true,
   }).promise
+}
+
+export async function parsePdf(file: File): Promise<ParsedPdf> {
+  const doc = await openPdf(file)
   const pages: string[] = []
 
   for (let n = 1; n <= doc.numPages; n++) {
@@ -83,5 +91,52 @@ export async function parsePdf(file: File): Promise<ParsedPdf> {
   }
 
   const { text, redacted } = scrubPII(pages.join('\n'))
-  return { text, pages: doc.numPages, redacted }
+  return { text, pages: doc.numPages, redacted, scanned: false }
+}
+
+/** 글자 층이 없는 스캔본인지. 쪽당 글자가 거의 없으면 스캔본으로 본다. */
+export function looksScanned(parsed: ParsedPdf): boolean {
+  return parsed.text.replace(/\s/g, '').length < parsed.pages * 40
+}
+
+// 긴 변 기준 픽셀 수. 작은 글씨가 읽힐 만큼 크되 전송량은 쪽당 1MB 안쪽으로 유지한다.
+const OCR_LONG_SIDE = 2000
+const OCR_CONCURRENCY = 4
+
+/**
+ * 스캔본을 쪽마다 이미지로 그려 서버(OpenAI)로 보내 글로 옮긴다.
+ * 텍스트 PDF와 달리 쪽 이미지가 기기 밖으로 나간다.
+ */
+export async function ocrPdf(
+  file: File,
+  read: (image: string) => Promise<string>,
+  onProgress: (done: number, total: number) => void,
+): Promise<ParsedPdf> {
+  const doc = await openPdf(file)
+  const total = doc.numPages
+  const texts = new Array<string>(total).fill('')
+  let next = 1
+  let done = 0
+  onProgress(0, total)
+
+  const worker = async () => {
+    while (next <= total) {
+      const n = next++
+      const page = await doc.getPage(n)
+      const base = page.getViewport({ scale: 1 })
+      const viewport = page.getViewport({ scale: OCR_LONG_SIDE / Math.max(base.width, base.height) })
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(viewport.width)
+      canvas.height = Math.round(viewport.height)
+      await page.render({ canvas, viewport }).promise
+      texts[n - 1] = await read(canvas.toDataURL('image/jpeg', 0.85))
+      // 캔버스 메모리를 바로 돌려준다.
+      canvas.width = canvas.height = 0
+      onProgress(++done, total)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(OCR_CONCURRENCY, total) }, worker))
+
+  const { text, redacted } = scrubPII(texts.join('\n'))
+  return { text, pages: total, redacted, scanned: true }
 }

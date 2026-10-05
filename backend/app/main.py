@@ -1,4 +1,6 @@
+import hashlib
 import logging
+import re
 import time
 import uuid
 from collections import Counter
@@ -12,10 +14,11 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from . import book, db, interview, rag
-from .chunker import chunk_record
+from .chunker import chunk_record, segment_record
 from .config import MAX_RECORD_CHARS
 from .engines import get_engine
 from .errors import EngineError
+from .prompts import OCR_SYSTEM
 from .meta import ADMISSION_TYPES, DIFFICULTIES, PROFESSORS, QUESTION_TYPES
 from .sample import SAMPLE_META, SAMPLE_RECORD
 
@@ -110,7 +113,7 @@ class SampleIn(BaseModel):
 
 
 def _record_view(record: dict[str, Any]) -> dict[str, Any]:
-    return {k: v for k, v in record.items() if k != "text"}
+    return {k: v for k, v in record.items() if k not in ("text", "entries")}
 
 
 def _create_record(text: str, meta: dict[str, Any], sample: bool) -> dict[str, Any]:
@@ -127,6 +130,7 @@ def _create_record(text: str, meta: dict[str, Any], sample: bool) -> dict[str, A
         "chars": len(text),
         "chunks": len(chunks),
         "sections": dict(Counter(c.section for c in chunks)),
+        "entries": segment_record(text),
         "created_at": time.time(),
     }
     rag.index_record(record["id"], chunks)
@@ -162,12 +166,30 @@ def get_record(record_id: str) -> dict[str, Any]:
 
 @app.delete("/api/records/{record_id}")
 def delete_record(record_id: str) -> dict[str, bool]:
-    """생기부 원문, 벡터 인덱스, 카드, 튜터 대화를 모두 지운다."""
+    """생기부 원문, 벡터 인덱스, 대시보드, 튜터 대화를 모두 지운다."""
     rag.delete_record(record_id)
     db.delete("record", record_id)
-    db.delete("book", record_id)
-    db.chat_clear(record_id)
+    book.purge(record_id)
     return {"ok": True}
+
+
+class OcrIn(BaseModel):
+    # 가릴 곳을 가린 쪽 이미지 (data URL)
+    image: str = Field(max_length=8_000_000)
+
+
+@app.post("/api/ocr")
+def ocr_page(body: OcrIn) -> dict[str, str]:
+    """스캔본 한 쪽을 글로 옮긴다. 같은 이미지를 다시 보내면 저장해 둔 결과를 돌려준다."""
+    if not re.fullmatch(r"data:image/(jpeg|png);base64,[A-Za-z0-9+/=]+", body.image):
+        raise HTTPException(400, "이미지 형식이 올바르지 않습니다.")
+    # 옮겨 적는 지침이 바뀌면 예전 결과를 다시 쓰지 않도록 지침도 열쇠에 넣는다.
+    key = hashlib.sha256((OCR_SYSTEM + body.image).encode()).hexdigest()
+    if cached := db.get("ocr", key):
+        return {"text": cached["text"]}
+    text = get_engine().ocr(body.image)
+    db.put("ocr", key, {"text": text})
+    return {"text": text}
 
 
 # --- AstraView ---------------------------------------------------------------
@@ -241,33 +263,51 @@ class ChatIn(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
 
 
+class AnalyzeIn(BaseModel):
+    # 비우면 과목명과 본문으로 계열을 자동 판정한다.
+    track: Literal["stem", "humanities"] | None = None
+
+
 @app.get("/api/book/{record_id}")
-def book_get(record_id: str) -> dict[str, Any]:
-    return book.get_book(record_id)
+def book_overview(record_id: str) -> dict[str, Any]:
+    return book.overview(record_id)
 
 
-@app.post("/api/book/{record_id}/regenerate")
-def book_regenerate(record_id: str) -> dict[str, Any]:
-    return book.get_book(record_id, regenerate=True)
+@app.post("/api/book/{record_id}/scan")
+def book_scan(record_id: str) -> dict[str, Any]:
+    return book.scan(record_id)
 
 
-@app.get("/api/book/{record_id}/chat/{card_id}")
-def book_chat_history(record_id: str, card_id: str) -> dict[str, Any]:
-    return book.chat_history(record_id, card_id)
+@app.get("/api/book/{record_id}/entries/{entry_id}")
+def book_entry(record_id: str, entry_id: str) -> dict[str, Any]:
+    return book.detail(record_id, entry_id)
 
 
-@app.delete("/api/book/{record_id}/chat/{card_id}")
-def book_chat_reset(record_id: str, card_id: str) -> dict[str, Any]:
-    return book.chat_reset(record_id, card_id)
+@app.post("/api/book/{record_id}/entries/{entry_id}/analyze")
+def book_analyze(record_id: str, entry_id: str, body: AnalyzeIn) -> dict[str, Any]:
+    return book.analyze(record_id, entry_id, body.track)
 
 
-@app.post("/api/book/{record_id}/chat/{card_id}")
-def book_chat(record_id: str, card_id: str, body: ChatIn) -> StreamingResponse:
-    # 스트림을 시작하기 전에 404를 정상적인 HTTP 오류로 돌려준다.
-    book._record(record_id)
-    book._card(record_id, card_id)
+@app.post("/api/book/{record_id}/entries/{entry_id}/star")
+def book_star(record_id: str, entry_id: str) -> dict[str, Any]:
+    return book.star(record_id, entry_id)
+
+
+@app.get("/api/book/{record_id}/chat/{entry_id}")
+def book_chat_history(record_id: str, entry_id: str) -> dict[str, Any]:
+    return book.chat_history(record_id, entry_id)
+
+
+@app.delete("/api/book/{record_id}/chat/{entry_id}")
+def book_chat_reset(record_id: str, entry_id: str) -> dict[str, Any]:
+    return book.chat_reset(record_id, entry_id)
+
+
+@app.post("/api/book/{record_id}/chat/{entry_id}")
+def book_chat(record_id: str, entry_id: str, body: ChatIn) -> StreamingResponse:
+    book.check_chat(record_id, entry_id)
     return StreamingResponse(
-        book.chat_stream(record_id, card_id, body.message.strip()),
+        book.chat_stream(record_id, entry_id, body.message.strip()),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

@@ -1,13 +1,16 @@
 import type {
   AnswerMetrics,
-  Book,
+  BookOverview,
   ChatEvent,
   ChatHistory,
+  Dashboard,
+  EntryDetail,
   Meta,
   Question,
   RecordInfo,
   Report,
   TimelineEvent,
+  Track,
 } from './types'
 
 async function errorMessage(res: Response): Promise<string> {
@@ -55,6 +58,9 @@ export const api = {
   getRecord: (id: string) => request<RecordInfo>(`/records/${id}`),
   deleteRecord: (id: string) => request<{ ok: boolean }>(`/records/${id}`, { method: 'DELETE' }),
 
+  /** 스캔본 한 쪽(data URL)을 글로 옮긴다. */
+  ocrPage: (image: string) => post<{ text: string }>('/ocr', { image }).then((r) => r.text),
+
   startInterview: (body: { record_id: string; difficulty: string; total: number }) =>
     post<{ session_id: string; question: Question }>('/interview/start', body),
   answer: (body: { session_id: string; answer: string; metrics: AnswerMetrics }) =>
@@ -69,23 +75,29 @@ export const api = {
   }) => post<Report>('/interview/finish', body),
   getReport: (sessionId: string) => request<Report>(`/interview/${sessionId}/report`),
 
-  getBook: (recordId: string) => request<Book>(`/book/${recordId}`),
-  regenerateBook: (recordId: string) => post<Book>(`/book/${recordId}/regenerate`, {}),
-  chatHistory: (recordId: string, cardId: string) =>
-    request<ChatHistory>(`/book/${recordId}/chat/${cardId}`),
-  resetChat: (recordId: string, cardId: string) =>
-    request<ChatHistory>(`/book/${recordId}/chat/${cardId}`, { method: 'DELETE' }),
+  getBook: (recordId: string) => request<BookOverview>(`/book/${recordId}`),
+  scanBook: (recordId: string) => post<unknown>(`/book/${recordId}/scan`, {}),
+  getEntry: (recordId: string, entryId: string) =>
+    request<EntryDetail>(`/book/${recordId}/entries/${entryId}`),
+  analyzeEntry: (recordId: string, entryId: string, track: Track | null) =>
+    post<Dashboard>(`/book/${recordId}/entries/${entryId}/analyze`, { track }),
+  starEntry: (recordId: string, entryId: string) =>
+    post<NonNullable<EntryDetail['star']>>(`/book/${recordId}/entries/${entryId}/star`, {}),
+  chatHistory: (recordId: string, entryId: string) =>
+    request<ChatHistory>(`/book/${recordId}/chat/${entryId}`),
+  resetChat: (recordId: string, entryId: string) =>
+    request<ChatHistory>(`/book/${recordId}/chat/${entryId}`, { method: 'DELETE' }),
 }
 
 /** 튜터 응답을 SSE로 받아 이벤트 단위로 넘긴다. */
 export async function streamChat(
   recordId: string,
-  cardId: string,
+  entryId: string,
   message: string,
   onEvent: (event: ChatEvent) => void,
   signal?: AbortSignal,
 ): Promise<void> {
-  const res = await fetch(`/api/book/${recordId}/chat/${cardId}`, {
+  const res = await fetch(`/api/book/${recordId}/chat/${entryId}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ message }),

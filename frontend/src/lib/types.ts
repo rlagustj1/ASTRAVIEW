@@ -102,32 +102,93 @@ export interface Report {
   duration_sec: number
 }
 
-export interface StarCard {
+export type EntryStatus = 'new' | 'running' | 'ready'
+
+/** 생기부의 학년·과목(또는 창체 영역) 하나 */
+export interface EntrySummary {
   id: string
+  grade: number
+  section: string
   title: string
-  grade: 0 | 1 | 2 | 3
-  category: string
-  subject: string
+  chars: number
+  status: EntryStatus
+  concepts: number
+  faults: number
+  /** 전체 훑기에서 매긴 면접 위험도. 위험이 낮으면 null */
+  risk: 'high' | 'medium' | null
+  risk_reason: string
+}
+
+export interface GraphNode {
+  id: string
+  grade: number
+  title: string
+  section: string
+  concepts: string[]
+}
+
+/** 두 항목이 함께 다룬 개념들 */
+export interface GraphLink {
+  source: string
+  target: string
+  concepts: string[]
+}
+
+export interface BookOverview {
+  record_id: string
+  engine: EngineName
+  entries: EntrySummary[]
+  graph: { nodes: GraphNode[]; links: GraphLink[] }
+  /** 생기부 전체를 한 번에 읽은 결과 */
+  scan: { status: EntryStatus; conflicts: Conflict[] }
+}
+
+/** 서로 다른 두 항목 사이에 어긋나는 기록 */
+export interface Conflict {
+  a_entry: string
+  a_label: string
+  a_quote: string
+  b_entry: string
+  b_label: string
+  b_quote: string
+  title: string
+  explanation: string
+}
+
+export interface Entry {
+  id: string
+  grade: number
+  section: string
+  title: string
+  text: string
+}
+
+/** 원문에서의 위치 [시작, 끝) */
+export type Span = [number, number]
+
+export interface Concept {
+  n: number
+  name: string
+  explanation: string
+  /** 고교 교육과정 안(in)·밖(out) */
+  level: 'in' | 'out'
+  level_note: string
+  spans: Span[]
+}
+
+export interface Topic {
+  n: number
+  title: string
+  spans: Span[]
+}
+
+export interface StarItem {
+  title: string
   situation: string
   task: string
   action: string
   result: string
   learning: string
-  keywords: string[]
-  expected_questions: string[]
-}
-
-export interface BookLink {
-  source: string
-  target: string
-  label: string
-}
-
-export interface Book {
-  record_id: string
-  engine: EngineName
-  cards: StarCard[]
-  links: BookLink[]
 }
 
 export interface ChatMessage {
@@ -153,3 +214,59 @@ export type ChatEvent =
   | { type: 'delta'; text: string }
   | { type: 'done'; message_id: number; compression: Compression | null }
   | { type: 'error'; message: string }
+
+export type Track = 'stem' | 'humanities'
+
+export interface Fault {
+  quote: string
+  title: string
+  explanation: string
+  /** 전공자가 아는 올바른 설명. 예전에 만든 분석에는 없다. */
+  correct?: string
+  /** 실제로 이렇게 했다면 방어되는 해석. 없으면 빈 문자열 */
+  salvage?: string
+  /** 이 허점을 짚은 검토 관점(이론, 실험·근거, 논리). 여러 관점이 함께 짚었으면 '·'로 잇는다. */
+  lens?: string
+  confidence: 'high' | 'medium' | 'low'
+}
+
+export interface FaultQuestion {
+  /** 겨냥한 허점의 인덱스. 특정 허점과 무관하면 -1 */
+  fault_index: number
+  question: string
+  followups: string[]
+  intent: string
+  concede: string
+  strategy: string
+  script: string
+  to_fill: string[]
+}
+
+export interface Dashboard {
+  entry_id: string
+  title: string
+  engine: EngineName
+  track: Track
+  concepts: Concept[]
+  topics: Topic[]
+  /** "~하셨습니다" 줄글 */
+  activity: string
+  /** 이 탐구가 학문적으로 무엇인지. 예전에 만든 분석에는 없다. */
+  identity?: { name: string; view: string }
+  critique: string
+  /** 면접관이 할 만한 말 */
+  remarks: string[]
+  faults: Fault[]
+  questions: FaultQuestion[]
+  /** 원문에서 인용을 확인할 수 없어 제외한 지적 수 */
+  dropped: number
+}
+
+export interface EntryDetail {
+  entry: Entry
+  status: EntryStatus
+  dashboard: Dashboard | null
+  star: { engine: EngineName; items: StarItem[] } | null
+  /** 이 항목이 다른 항목과 어긋난다고 짚인 곳 */
+  conflicts: Conflict[]
+}

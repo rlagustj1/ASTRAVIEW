@@ -5,7 +5,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import TopBar from '../components/TopBar'
 import { Notice } from '../components/ui'
 import { api } from '../lib/api'
-import { parsePdf, type ParsedPdf } from '../lib/pdf'
+import { looksScanned, ocrPdf, parsePdf, type ParsedPdf } from '../lib/pdf'
 import { useApp } from '../lib/store'
 import { useMeta } from '../lib/useMeta'
 
@@ -49,8 +49,11 @@ export default function Setup() {
   const { meta } = useMeta()
 
   const input = useRef<HTMLInputElement>(null)
+  const ocrStarted = useRef(false)
   const [file, setFile] = useState<{ name: string; parsed: ParsedPdf } | null>(null)
   const [parsing, setParsing] = useState(false)
+  // 스캔본을 쪽마다 읽는 동안의 진행 상황
+  const [ocr, setOcr] = useState<{ done: number; total: number } | null>(null)
   const [dragging, setDragging] = useState(false)
   const [university, setUniversity] = useState(record?.university ?? '')
   const [department, setDepartment] = useState(record?.department ?? '')
@@ -67,18 +70,26 @@ export default function Setup() {
     }
     setParsing(true)
     try {
-      const parsed = await parsePdf(picked)
+      let parsed = await parsePdf(picked)
+      // 글자 층이 없는 스캔본은 쪽 이미지를 서버로 보내 읽는다.
+      if (looksScanned(parsed)) {
+        ocrStarted.current = true
+        parsed = await ocrPdf(picked, api.ocrPage, (done, total) => setOcr({ done, total }))
+      }
       if (parsed.text.replace(/\s/g, '').length < 200) {
-        setError('PDF에서 글자를 읽지 못했습니다. 스캔 이미지로 된 PDF는 지원하지 않습니다. 나이스·정부24에서 내려받은 원본 PDF를 올려 주세요.')
+        setError('PDF에서 생기부 내용을 읽지 못했습니다. 생기부 PDF가 맞는지, 스캔이 흐리지 않은지 확인해 주세요.')
         setFile(null)
       } else {
         setFile({ name: picked.name, parsed })
       }
-    } catch {
-      setError('PDF를 여는 데 실패했습니다. 암호가 걸려 있거나 손상된 파일일 수 있습니다.')
+    } catch (e) {
+      // 스캔본을 읽다가 난 서버 오류는 원인을 그대로 보여 준다.
+      setError(ocrStarted.current ? (e as Error).message : 'PDF를 여는 데 실패했습니다. 암호가 걸려 있거나 손상된 파일일 수 있습니다.')
       setFile(null)
     } finally {
       setParsing(false)
+      setOcr(null)
+      ocrStarted.current = false
     }
   }
 
@@ -143,7 +154,7 @@ export default function Setup() {
             <div
               role="button"
               tabIndex={0}
-              onClick={() => input.current?.click()}
+              onClick={() => !parsing && input.current?.click()}
               onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && input.current?.click()}
               onDragOver={(e) => {
                 e.preventDefault()
@@ -172,14 +183,21 @@ export default function Setup() {
               {parsing ? (
                 <>
                   <Spinner size="lg" color="warning" />
-                  <p className="mt-4 font-bold text-foreground">PDF를 읽는 중…</p>
+                  <p className="mt-4 font-bold text-foreground">
+                    {ocr ? `스캔본을 읽는 중… ${ocr.done} / ${ocr.total}쪽` : 'PDF를 읽는 중…'}
+                  </p>
+                  {ocr && (
+                    <p className="mt-1 text-sm">
+                      글자가 없는 스캔본이라 쪽 이미지를 OpenAI로 보내 옮겨 적고 있습니다. 몇 분 걸릴 수 있습니다.
+                    </p>
+                  )}
                 </>
               ) : file ? (
                 <>
                   <FileText className="size-10 text-sage-light" aria-hidden />
                   <p className="mt-4 font-bold break-all text-foreground">{file.name}</p>
                   <p className="mt-1 text-sm">
-                    {file.parsed.pages}쪽 · {file.parsed.text.length.toLocaleString()}자 추출
+                    {file.parsed.pages}쪽 · {file.parsed.text.length.toLocaleString()}자 {file.parsed.scanned ? '옮겨 적음 (스캔본)' : '추출'}
                     {file.parsed.redacted > 0 && ` · 개인정보 ${file.parsed.redacted}건 제거`}
                   </p>
                   <Button
@@ -206,9 +224,9 @@ export default function Setup() {
             <div className="flex gap-3 rounded-xl border-2 border-border p-4 text-sm leading-relaxed">
               <ShieldCheck className="mt-1 size-5 shrink-0 text-sage-light" aria-hidden />
               <p>
-                PDF 파일은 이 기기에서 텍스트로 변환되며 파일 자체는 전송되지 않습니다. 인적사항·주민번호·전화번호는
-                변환 과정에서 지웁니다. 추출된 활동 기록 텍스트는 질문 생성을 위해 서버에 저장되고
-                {meta?.engine === 'mock' ? ' API 키를 연결하면 ' : ' '}
+                글자가 들어 있는 PDF는 이 기기에서 텍스트로 변환되며 파일 자체는 전송되지 않습니다. 스캔본은 글자를 읽기
+                위해 각 쪽의 이미지가 OpenAI로 전송되고, 이름·주민번호 같은 인적사항은 옮겨 적지 않습니다. 추출된 활동
+                기록 텍스트는 서버에 저장되고{meta?.engine === 'mock' ? ' API 키를 연결하면 ' : ' '}
                 OpenAI API로 전송됩니다. 설정 메뉴에서 언제든 삭제할 수 있습니다.
               </p>
             </div>

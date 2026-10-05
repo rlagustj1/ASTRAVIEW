@@ -6,9 +6,9 @@ import type { ChatMessage, Compression } from '../lib/types'
 import { ConfirmDialog, Notice } from './ui'
 
 const QUICK_CHIPS = [
-  { label: '💡 고등학생 비유로 설명해줘', prompt: '이 활동의 핵심 개념을 고등학생도 이해할 수 있는 비유로 설명해줘.' },
-  { label: '⚔️ 교수 압박 방어 논리', prompt: '교수가 이 활동을 압박 질문으로 파고들 때 어떻게 방어하면 좋을지 논리를 알려줘.' },
-  { label: '🎯 예상 꼬리질문', prompt: '이 활동에서 나올 만한 꼬리질문 세 가지와 답변 방향을 알려줘.' },
+  { label: '💡 고등학생 비유로 설명해줘', prompt: '이 기록의 핵심 개념을 고등학생도 이해할 수 있는 비유로 설명해줘.' },
+  { label: '⚔️ 교수 압박 방어 논리', prompt: '교수가 이 기록을 압박 질문으로 파고들 때 어떻게 방어하면 좋을지 논리를 알려줘.' },
+  { label: '🎯 예상 꼬리질문', prompt: '이 기록에서 나올 만한 꼬리질문 세 가지와 답변 방향을 알려줘.' },
 ]
 
 /** 튜터가 쓰는 **굵게**·*기울임* 강조만 풀어서 보여 준다. 그 밖의 마크다운은 글자 그대로 둔다. */
@@ -42,8 +42,17 @@ function Bubble({ message, pending }: { message: Pick<ChatMessage, 'role' | 'con
   )
 }
 
-/** 카드 아래에 펼쳐지는 인라인 AI 튜터. 대화가 길어지면 서버가 앞부분을 요약 메모리로 접는다. */
-export default function TutorChat({ recordId, cardId }: { recordId: string; cardId: string }) {
+/** 대시보드 옆의 학습용 AI 튜터. 대화가 길어지면 서버가 앞부분을 요약 메모리로 접는다. */
+export default function TutorChat({
+  recordId,
+  entryId,
+  practice,
+}: {
+  recordId: string
+  entryId: string
+  /** 대시보드에서 넘어온 질문·연습 요청. nonce가 바뀔 때마다 한 번 보낸다. */
+  practice?: { nonce: number; text: string } | null
+}) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [compression, setCompression] = useState<Compression | null>(null)
   const [showCompressed, setShowCompressed] = useState(false)
@@ -54,12 +63,13 @@ export default function TutorChat({ recordId, cardId }: { recordId: string; card
   const [confirmReset, setConfirmReset] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
   const abort = useRef<AbortController | null>(null)
+  const practiced = useRef(0)
 
   useEffect(() => {
     let alive = true
     setLoading(true)
     api
-      .chatHistory(recordId, cardId)
+      .chatHistory(recordId, entryId)
       .then((h) => {
         if (!alive) return
         setMessages(h.messages)
@@ -71,7 +81,7 @@ export default function TutorChat({ recordId, cardId }: { recordId: string; card
       alive = false
       abort.current?.abort()
     }
-  }, [recordId, cardId])
+  }, [recordId, entryId])
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
@@ -92,7 +102,7 @@ export default function TutorChat({ recordId, cardId }: { recordId: string; card
     try {
       await streamChat(
         recordId,
-        cardId,
+        entryId,
         content,
         (event) => {
           if (event.type === 'start') {
@@ -120,9 +130,16 @@ export default function TutorChat({ recordId, cardId }: { recordId: string; card
     }
   }
 
+  // 대화 기록을 불러온 뒤에 보내야 서버의 첫 메시지(오프너)와 순서가 맞는다.
+  useEffect(() => {
+    if (loading || !practice || practice.nonce === practiced.current) return
+    practiced.current = practice.nonce
+    void send(practice.text)
+  }, [loading, practice])
+
   const reset = async () => {
     try {
-      const h = await api.resetChat(recordId, cardId)
+      const h = await api.resetChat(recordId, entryId)
       setMessages(h.messages)
       setCompression(h.compression)
       setShowCompressed(false)
@@ -151,7 +168,7 @@ export default function TutorChat({ recordId, cardId }: { recordId: string; card
 
   return (
     <div className="flex flex-col gap-3">
-      <div ref={scroller} className="flex max-h-96 flex-col gap-3 overflow-y-auto pr-1" aria-live="polite">
+      <div ref={scroller} className="flex h-[52dvh] min-h-64 flex-col gap-3 overflow-y-auto pr-1" aria-live="polite">
         {loading && <Spinner size="sm" color="warning" className="mx-auto" aria-label="대화 불러오는 중" />}
         {/* 접힌 메시지를 숨긴 상태에서는 표식이 맨 위에 온다 */}
         {!showCompressed && marker}
@@ -205,7 +222,7 @@ export default function TutorChat({ recordId, cardId }: { recordId: string; card
         onConfirm={reset}
         danger
       >
-        이 카드의 대화와 요약 메모리를 모두 지우고 처음부터 시작합니다.
+        이 기록의 대화와 요약 메모리를 모두 지우고 처음부터 시작합니다.
       </ConfirmDialog>
     </div>
   )

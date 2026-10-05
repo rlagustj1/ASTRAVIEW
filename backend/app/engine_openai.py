@@ -65,11 +65,12 @@ class OpenAIEngine:
         qtype: str,
         professor: int,
         chunks: list[dict[str, Any]],
+        known_faults: str = "",
     ) -> dict[str, Any]:
         return self._json(
             name="interview_question",
             system=prompts.interviewer_system(record, session["difficulty"]),
-            user=prompts.question_user(session, qtype, professor, chunks),
+            user=prompts.question_user(session, qtype, professor, chunks, known_faults),
             schema=prompts.QUESTION_SCHEMA,
             effort=EFFORT_LIVE,
         )
@@ -85,27 +86,70 @@ class OpenAIEngine:
             effort=EFFORT_DEEP,
         )
 
-    def book(self, record: dict[str, Any], chunks: list[dict[str, Any]]) -> dict[str, Any]:
+    def reading(
+        self, record: dict[str, Any], entry: dict[str, Any], known_concepts: list[str]
+    ) -> dict[str, Any]:
         return self._json(
-            name="star_l_book",
-            system=prompts.book_system(record),
-            user=prompts.book_user(record, chunks),
-            schema=prompts.BOOK_SCHEMA,
+            name="entry_reading",
+            system=prompts.reading_system(record),
+            user=prompts.dashboard_user(entry, known_concepts),
+            schema=prompts.READING_SCHEMA,
+            effort=EFFORT_LIVE,
+        )
+
+    def critique(
+        self, record: dict[str, Any], entry: dict[str, Any], track: str, lens: int
+    ) -> dict[str, Any]:
+        return self._json(
+            name="entry_critique",
+            system=prompts.critique_system(record, track, lens),
+            user=prompts.dashboard_user(entry, []),
+            schema=prompts.CRITIQUE_SCHEMA if lens == 0 else prompts.FAULTS_SCHEMA,
             effort=EFFORT_DEEP,
+        )
+
+    def same_faults(self, faults: list[dict[str, Any]]) -> list[list[int]]:
+        return self._json(
+            name="same_faults",
+            system=prompts.SAME_FAULTS_SYSTEM,
+            user=prompts.same_faults_user(faults),
+            schema=prompts.SAME_FAULTS_SCHEMA,
+            effort=EFFORT_LIVE,
+        )["groups"]
+
+    def scan(self, record: dict[str, Any], entries: list[dict[str, Any]]) -> dict[str, Any]:
+        return self._json(
+            name="record_scan",
+            system=prompts.scan_system(record),
+            user=prompts.scan_user(entries),
+            schema=prompts.SCAN_SCHEMA,
+            effort=EFFORT_DEEP,
+        )
+
+    def star(self, record: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
+        return self._json(
+            name="star_l",
+            system=prompts.star_system(record),
+            user=prompts.star_user(entry),
+            schema=prompts.STAR_SCHEMA,
+            effort=EFFORT_LIVE,
         )
 
     def tutor_stream(
         self,
         record: dict[str, Any],
-        card: dict[str, Any],
-        chunks: list[dict[str, Any]],
+        entry: dict[str, Any],
+        dashboard: dict[str, Any] | None,
         summary: str | None,
         messages: list[dict[str, str]],
     ) -> Iterator[str]:
         stream = self.client.chat.completions.create(
             model=MODEL,
             messages=[
-                {"role": "system", "content": prompts.tutor_system(record, card, chunks, summary)},
+                {
+                    "role": "system",
+                    "content": prompts.tutor_system(record, entry, dashboard, summary),
+                },
                 *messages,
             ],
             stream=True,
@@ -122,6 +166,26 @@ class OpenAIEngine:
                 yield choice.delta.content
             finish_reason = choice.finish_reason or finish_reason
         self._check(finish_reason, "refused" if refused else None)
+
+    def ocr(self, image_url: str) -> str:
+        """스캔한 생기부 한 쪽(data URL)을 학년·과목 구조에 맞춘 글로 옮긴다."""
+        completion = self.client.chat.completions.create(
+            model=MODEL,
+            messages=[
+                {"role": "system", "content": prompts.OCR_SYSTEM},
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "image_url", "image_url": {"url": image_url, "detail": "high"}},
+                        {"type": "text", "text": "이 쪽을 형식에 맞춰 옮겨 적어라."},
+                    ],
+                },
+            ],
+            **self._options(EFFORT_LIVE),
+        )
+        choice = completion.choices[0]
+        self._check(choice.finish_reason, choice.message.refusal)
+        return (choice.message.content or "").strip()
 
     def summarize(self, prior: str | None, messages: list[dict[str, Any]]) -> str:
         return self._complete(

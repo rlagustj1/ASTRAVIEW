@@ -9,9 +9,12 @@ from fastapi import HTTPException
 from . import db, rag
 from .engines import get_engine
 from .meta import DIFFICULTIES, QUESTION_TYPES, build_plan, pick_professor
+from .prompts import format_known_faults
 
 # 한국어 발화 속도(음절/분) 적정 구간
 PACE_LOW, PACE_HIGH = 220, 400
+
+FAULT_DIFFICULTIES = {"chaos", "zarathustra"}
 
 
 def _load(session_id: str) -> dict[str, Any]:
@@ -51,7 +54,12 @@ def _ask(session: dict[str, Any], record: dict[str, Any]) -> dict[str, Any]:
         query = f"{record['department']} {QUESTION_TYPES[qtype]}"
     chunks = rag.search(record["id"], query, k=5)
 
-    result = get_engine().next_question(record, session, qtype, professor, chunks)
+    # 허점을 파고드는 난이도에서만, AstraBook 대시보드에서 찾아 둔 허점을 질문 재료로 넘긴다.
+    known_faults = ""
+    if session["difficulty"] in FAULT_DIFFICULTIES:
+        known_faults = format_known_faults(db.list_prefix("dash", f"{record['id']}:"))
+
+    result = get_engine().next_question(record, session, qtype, professor, chunks, known_faults)
     turn = {
         "index": index,
         "type": qtype,
