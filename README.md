@@ -56,6 +56,17 @@ http://localhost:5173 접속. `/api` 요청은 Vite 프록시가 `127.0.0.1:8000
 
 카메라·마이크·음성 인식은 **Chrome 또는 Edge**에서 `localhost`(또는 HTTPS)로 접속해야 동작합니다. 아이패드 등 다른 기기에서 접속하려면 HTTPS로 서빙해야 브라우저가 권한을 허용합니다.
 
+### 3. 주소 하나로 열기 (외부 공개용)
+
+`frontend/dist`가 있으면 백엔드가 화면까지 함께 냅니다. 터널 하나로 밖에 열 때 씁니다.
+
+```bash
+cd frontend && npm run build          # 화면을 고칠 때마다 다시
+cd ../backend && .venv/Scripts/python -m uvicorn app.main:app --port 8000
+```
+
+http://localhost:8000 에서 화면과 `/api`가 모두 나옵니다. 로그인이 없으므로 공개하는 동안은 `ASTRA_MAX_RECORDS`로 정원을 두고, OpenAI 쪽 사용 한도도 걸어 두세요.
+
 ## 동작 방식
 
 ### 데이터 흐름

@@ -11,12 +11,12 @@ from typing import Any, Literal
 import openai
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from . import book, db, interview, rag
 from .chunker import chunk_record, segment_record
-from .config import MAX_RECORD_CHARS, MAX_RECORDS
+from .config import BASE_DIR, MAX_RECORD_CHARS, MAX_RECORDS
 from .engines import get_engine
 from .errors import EngineError
 from .prompts import OCR_SYSTEM
@@ -349,3 +349,25 @@ def book_chat(record_id: str, entry_id: str, body: ChatIn) -> StreamingResponse:
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+# --- 프론트엔드 --------------------------------------------------------------
+# `npm run build` 결과가 있으면 이 서버가 화면까지 함께 낸다. 주소 하나만 밖으로 열면 되게 하려는 것이다.
+# 개발할 때는 Vite 개발 서버(5173)를 쓰므로 빌드 결과가 없어도 된다.
+
+DIST = (BASE_DIR.parent / "frontend" / "dist").resolve()
+
+if (DIST / "index.html").is_file():
+
+    @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
+    def frontend(path: str) -> FileResponse:
+        if path.startswith("api/"):
+            raise HTTPException(404, "없는 API입니다.")
+        file = (DIST / path).resolve()
+        # 빌드 폴더 밖의 파일은 내주지 않는다.
+        if path and file.is_file() and DIST in file.parents:
+            # 이름에 해시가 붙는 빌드 산출물만 오래 캐시한다.
+            cache = "public, max-age=31536000, immutable" if path.startswith("assets/") else "no-cache"
+            return FileResponse(file, headers={"Cache-Control": cache})
+        # 그 밖의 주소는 화면 쪽 라우터가 처리한다.
+        return FileResponse(DIST / "index.html", headers={"Cache-Control": "no-cache"})

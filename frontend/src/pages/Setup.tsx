@@ -7,12 +7,10 @@ import { Notice } from '../components/ui'
 import { api } from '../lib/api'
 import { VIEW_ENABLED } from '../lib/flags'
 import { looksScanned, ocrPdf, parsePdf, type ParsedPdf } from '../lib/pdf'
+import { DEPARTMENTS, UNIVERSITIES } from '../lib/schools'
 import { useApp } from '../lib/store'
 import { useMeta } from '../lib/useMeta'
 import { useSlots } from '../lib/useSlots'
-
-const UNIVERSITIES = ['서울대학교', '연세대학교', '고려대학교', '한국과학기술원', '포항공과대학교', '성균관대학교', '한양대학교', '서강대학교', '중앙대학교', '경희대학교', '이화여자대학교', '부산대학교', '경북대학교']
-const DEPARTMENTS = ['기계공학과', '전기전자공학부', '컴퓨터공학과', '화학생물공학부', '신소재공학과', '수학과', '물리학과', '생명과학과', '의예과', '간호학과', '경영학과', '경제학과', '심리학과', '교육학과', '국어국문학과', '미디어커뮤니케이션학과']
 
 /** 목록에서 고르거나 직접 입력할 수 있는 입력란. */
 function SuggestField(props: {
