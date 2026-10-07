@@ -3,6 +3,7 @@ import { ArrowLeft, MessageCircle, RotateCcw, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import Critique from '../components/Critique'
+import { math } from '../components/Rich'
 import SourceText from '../components/SourceText'
 import TopBar from '../components/TopBar'
 import TutorChat from '../components/TutorChat'
@@ -56,7 +57,7 @@ function StarPanel({
                   <dt className={`font-display text-lg font-semibold ${core ? 'text-amber' : 'text-sage-light'}`} title={row.name}>
                     [{row.letter}]
                   </dt>
-                  <dd className={`leading-relaxed ${core ? 'text-foreground' : 'text-muted'}`}>{item[row.key]}</dd>
+                  <dd className={`leading-relaxed ${core ? 'text-foreground' : 'text-muted'}`}>{math(item[row.key])}</dd>
                 </div>
               )
             })}
@@ -266,8 +267,8 @@ export default function Entry() {
                                 {c.level === 'out' ? '교육과정 밖' : '교육과정 안'}
                               </Chip>
                             </div>
-                            <p className="mt-3 leading-relaxed text-muted">{c.explanation}</p>
-                            <p className={`mt-2 text-sm leading-relaxed ${c.level === 'out' ? 'text-amber' : 'text-muted'}`}>{c.level_note}</p>
+                            <p className="mt-3 leading-relaxed text-muted">{math(c.explanation)}</p>
+                            <p className={`mt-2 text-sm leading-relaxed ${c.level === 'out' ? 'text-amber' : 'text-muted'}`}>{math(c.level_note)}</p>
                             <Button
                               variant="outline"
                               size="sm"
@@ -293,7 +294,7 @@ export default function Entry() {
                           ))}
                         </div>
                       )}
-                      <p className="leading-loose text-foreground">{dashboard.activity}</p>
+                      <p className="leading-loose text-foreground">{math(dashboard.activity)}</p>
                     </Card>
                   </>
                 )}

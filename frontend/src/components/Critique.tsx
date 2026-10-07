@@ -2,6 +2,7 @@ import { Accordion, Button, Chip } from '@heroui/react'
 import { MessageCircle } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Conflict, Dashboard, Fault } from '../lib/types'
+import { math } from './Rich'
 
 const CONFIDENCE: Record<Fault['confidence'], { label: string; color: 'danger' | 'warning' | 'default' }> = {
   high: { label: '원리상 성립 안 함', color: 'danger' },
@@ -17,7 +18,7 @@ function renderScript(script: string) {
         {part}
       </mark>
     ) : (
-      part
+      math(part, (plain) => plain)
     ),
   )
 }
@@ -57,20 +58,20 @@ export default function Critique({
         <Section title="이 탐구의 정체">
           <div className="rounded-xl border-2 border-amber bg-background p-4">
             <p className="font-display text-lg font-semibold text-amber">{dashboard.identity.name}</p>
-            <p className="mt-2 leading-relaxed text-foreground">{dashboard.identity.view}</p>
+            <p className="mt-2 leading-relaxed text-foreground">{math(dashboard.identity.view)}</p>
           </div>
         </Section>
       )}
 
       <Section title="AI 전체 비평">
-        <p className="leading-relaxed text-foreground">{dashboard.critique}</p>
+        <p className="leading-relaxed text-foreground">{math(dashboard.critique)}</p>
       </Section>
 
       <Section title="면접관이 할 만한 말">
         <ul className="flex flex-col gap-2">
           {dashboard.remarks.map((remark) => (
             <li key={remark} className="flex items-start gap-3 rounded-xl border-2 border-border bg-background p-3">
-              <p className="min-w-0 flex-1 leading-relaxed text-foreground">“{remark}”</p>
+              <p className="min-w-0 flex-1 leading-relaxed text-foreground">“{math(remark)}”</p>
               <Button variant="outline" size="sm" className="shrink-0" onPress={() => onPractice(remark)}>
                 답해 보기
               </Button>
@@ -89,7 +90,7 @@ export default function Critique({
                 <blockquote className="mt-1 border-l-2 border-sage-light pl-3 text-sm leading-relaxed text-muted">“{c.a_quote}”</blockquote>
                 <p className="mt-2 text-sm font-medium text-sage-light">{c.b_label}</p>
                 <blockquote className="mt-1 border-l-2 border-sage-light pl-3 text-sm leading-relaxed text-muted">“{c.b_quote}”</blockquote>
-                <p className="mt-2 leading-relaxed text-foreground">{c.explanation}</p>
+                <p className="mt-2 leading-relaxed text-foreground">{math(c.explanation)}</p>
               </li>
             ))}
           </ul>
@@ -112,21 +113,21 @@ export default function Critique({
                     </Chip>
                   )}
                 </div>
-                <p className="mt-2 font-semibold text-foreground">{fault.title}</p>
+                <p className="mt-2 font-semibold text-foreground">{math(fault.title)}</p>
                 <blockquote className="mt-2 border-l-2 border-sage-light pl-3 text-sm leading-relaxed text-muted">
                   “{fault.quote}”
                 </blockquote>
-                <p className="mt-2 leading-relaxed text-muted">{fault.explanation}</p>
+                <p className="mt-2 leading-relaxed text-muted">{math(fault.explanation)}</p>
                 {fault.correct && (
                   <div className="mt-3">
                     <p className="text-sm font-medium text-sage-light">올바른 그림</p>
-                    <p className="mt-1 leading-relaxed text-foreground">{fault.correct}</p>
+                    <p className="mt-1 leading-relaxed text-foreground">{math(fault.correct)}</p>
                   </div>
                 )}
                 {fault.salvage && (
                   <div className="mt-3 rounded-xl bg-accent-soft p-3">
                     <p className="text-sm font-medium text-sage-light">실제로 이렇게 했다면 방어됩니다</p>
-                    <p className="mt-1 leading-relaxed text-foreground">{fault.salvage}</p>
+                    <p className="mt-1 leading-relaxed text-foreground">{math(fault.salvage)}</p>
                   </div>
                 )}
               </li>
@@ -155,7 +156,7 @@ export default function Critique({
                         {q.fault_index >= 0 && (
                           <span className="block text-xs text-muted">허점 {q.fault_index + 1}을 겨냥</span>
                         )}
-                        <span className="block text-base leading-relaxed font-medium text-foreground">{q.question}</span>
+                        <span className="block text-base leading-relaxed font-medium text-foreground">{math(q.question)}</span>
                       </span>
                       <Accordion.Indicator className="mt-2" />
                     </Accordion.Trigger>
@@ -166,14 +167,14 @@ export default function Critique({
                         <Field label="이어질 꼬리질문">
                           <ul className="list-disc space-y-1 pl-5 marker:text-sage-light">
                             {q.followups.map((f) => (
-                              <li key={f}>{f}</li>
+                              <li key={f}>{math(f)}</li>
                             ))}
                           </ul>
                         </Field>
                       )}
-                      <Field label="질문 의도">{q.intent}</Field>
-                      <Field label="인정할 부분">{q.concede}</Field>
-                      <Field label="돌파 논리">{q.strategy}</Field>
+                      <Field label="질문 의도">{math(q.intent)}</Field>
+                      <Field label="인정할 부분">{math(q.concede)}</Field>
+                      <Field label="돌파 논리">{math(q.strategy)}</Field>
                       <div className="rounded-xl border-2 border-amber p-3">
                         <p className="text-sm font-medium text-amber">답변 스크립트 (1분)</p>
                         <p className="mt-1 leading-relaxed whitespace-pre-wrap text-foreground">{renderScript(q.script)}</p>
@@ -182,7 +183,7 @@ export default function Critique({
                         <Field label="면접 전에 직접 확인·준비할 것">
                           <ul className="list-disc space-y-1 pl-5 marker:text-amber">
                             {q.to_fill.map((item) => (
-                              <li key={item}>{item}</li>
+                              <li key={item}>{math(item)}</li>
                             ))}
                           </ul>
                         </Field>

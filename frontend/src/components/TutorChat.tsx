@@ -3,6 +3,7 @@ import { RotateCcw, Send, Zap } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, streamChat } from '../lib/api'
 import type { ChatMessage, Compression } from '../lib/types'
+import { math, rich } from './Rich'
 import { ConfirmDialog, Notice } from './ui'
 
 const QUICK_CHIPS = [
@@ -10,20 +11,6 @@ const QUICK_CHIPS = [
   { label: '⚔️ 교수 압박 방어 논리', prompt: '교수가 이 기록을 압박 질문으로 파고들 때 어떻게 방어하면 좋을지 논리를 알려줘.' },
   { label: '🎯 예상 꼬리질문', prompt: '이 기록에서 나올 만한 꼬리질문 세 가지와 답변 방향을 알려줘.' },
 ]
-
-/** 튜터가 쓰는 **굵게**·*기울임* 강조만 풀어서 보여 준다. 그 밖의 마크다운은 글자 그대로 둔다. */
-function renderEmphasis(text: string) {
-  return text.split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g).map((part, i) => {
-    if (part.startsWith('**') && part.endsWith('**') && part.length > 4)
-      return (
-        <strong key={i} className="font-semibold text-amber">
-          {part.slice(2, -2)}
-        </strong>
-      )
-    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) return <em key={i}>{part.slice(1, -1)}</em>
-    return part
-  })
-}
 
 function Bubble({ message, pending }: { message: Pick<ChatMessage, 'role' | 'content'>; pending?: boolean }) {
   const mine = message.role === 'user'
@@ -35,7 +22,7 @@ function Bubble({ message, pending }: { message: Pick<ChatMessage, 'role' | 'con
         }`}
       >
         <span className={`mr-2 text-xs font-semibold ${mine ? 'text-sage-light' : 'text-amber'}`}>{mine ? '나' : 'AI'}</span>
-        {mine ? message.content : renderEmphasis(message.content)}
+        {mine ? math(message.content) : rich(message.content)}
         {pending && !message.content && <Spinner size="sm" color="warning" aria-label="응답 생성 중" />}
       </div>
     </div>
